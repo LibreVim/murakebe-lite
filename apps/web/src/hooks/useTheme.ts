@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { syncStatusBar } from '@/lib/native';
+
 export type Theme = 'dark' | 'light';
 
 const STORAGE_KEY = 'mihrab-theme';
@@ -14,6 +16,7 @@ export function useTheme() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    syncStatusBar(theme);
     try {
       localStorage.setItem(STORAGE_KEY, theme);
     } catch {

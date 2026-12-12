@@ -1,4 +1,8 @@
 import {
+  type ChannelPage,
+  ChannelPageSchema,
+  type ChannelSearchResponse,
+  ChannelSearchResponseSchema,
   type Health,
   HealthSchema,
   type SearchResponse,
@@ -9,6 +13,8 @@ import {
   VideoSchema,
 } from '@mihrab/shared';
 import type { ZodType } from 'zod';
+
+import { apiUrl } from '@/lib/native';
 
 export class ApiError extends Error {
   status: number;
@@ -23,7 +29,7 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, schema: ZodType<T>): Promise<T> {
-  const response = await fetch(path, { headers: { Accept: 'application/json' } });
+  const response = await fetch(apiUrl(path), { headers: { Accept: 'application/json' } });
   const body = await response.text();
 
   let data: unknown = null;
@@ -50,6 +56,12 @@ async function request<T>(path: string, schema: ZodType<T>): Promise<T> {
 export const api = {
   search: (query: string): Promise<SearchResponse> =>
     request(`/api/search?q=${encodeURIComponent(query)}`, SearchResponseSchema),
+
+  searchChannels: (query: string): Promise<ChannelSearchResponse> =>
+    request(`/api/channels?q=${encodeURIComponent(query)}`, ChannelSearchResponseSchema),
+
+  channel: (id: string): Promise<ChannelPage> =>
+    request(`/api/channel/${encodeURIComponent(id)}`, ChannelPageSchema),
 
   video: (id: string): Promise<Video> =>
     request(`/api/video/${encodeURIComponent(id)}`, VideoSchema),

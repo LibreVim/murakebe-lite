@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 
+import { DownloadButton } from '@/components/DownloadButton';
 import { GirihPattern } from '@/components/GirihPattern';
 import { Notice } from '@/components/Notice';
 import { Player } from '@/components/Player';
@@ -12,6 +13,7 @@ import { StarLoader } from '@/components/StarLoader';
 import { StarMark } from '@/components/StarMark';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { ApiError, api, shouldRetry } from '@/lib/api';
+import { isNative } from '@/lib/native';
 import { cn, errorMessage } from '@/lib/utils';
 
 export function WatchPage() {
@@ -125,29 +127,61 @@ export function WatchPage() {
                     {video.title}
                   </h1>
 
-                  <div className="mt-4 flex items-center gap-3 sm:mt-5">
-                    <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full border border-gold/30 bg-surface-2 sm:h-10 sm:w-10">
-                      {video.channel.avatar ? (
-                        <img
-                          src={video.channel.avatar}
-                          alt=""
-                          loading="lazy"
-                          className="h-full w-full object-cover"
-                        />
+                  <div className="mt-4 flex flex-wrap items-center gap-3 sm:mt-5">
+                    {(() => {
+                      const channelBody = (
+                        <>
+                          <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full border border-gold/30 bg-surface-2 transition-colors group-hover/channel:border-gold/55 sm:h-10 sm:w-10">
+                            {video.channel.avatar ? (
+                              <img
+                                src={video.channel.avatar}
+                                alt=""
+                                loading="lazy"
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <div className="grid h-full w-full place-items-center">
+                                <StarMark size={8} className="text-gold/50" />
+                              </div>
+                            )}
+                          </div>
+                          <div className="min-w-0 text-left">
+                            <p className="truncate text-[13.5px] font-medium text-fg transition-colors group-hover/channel:text-gold-bright sm:text-[14px]">
+                              {video.channel.name}
+                            </p>
+                            <p className="mt-0.5 text-[11.5px] text-muted sm:text-[12px]">
+                              {[video.viewsText, video.publishedText].filter(Boolean).join(' · ')}
+                            </p>
+                          </div>
+                        </>
+                      );
+
+                      return video.channel.id ? (
+                        <Link
+                          to={`/channel/${encodeURIComponent(video.channel.id)}`}
+                          className="group/channel flex min-w-0 items-center gap-3 rounded-full pr-2 transition-opacity hover:opacity-95"
+                        >
+                          {channelBody}
+                        </Link>
                       ) : (
-                        <div className="grid h-full w-full place-items-center">
-                          <StarMark size={8} className="text-gold/50" />
+                        <div className="group/channel flex min-w-0 items-center gap-3">
+                          {channelBody}
                         </div>
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="truncate text-[13.5px] font-medium text-fg sm:text-[14px]">
-                        {video.channel.name}
-                      </p>
-                      <p className="mt-0.5 text-[11.5px] text-muted sm:text-[12px]">
-                        {[video.viewsText, video.publishedText].filter(Boolean).join(' · ')}
-                      </p>
-                    </div>
+                      );
+                    })()}
+
+                    {!isNative() ? (
+                      <div className="ml-auto">
+                        <DownloadButton
+                          id={video.id}
+                          qualities={
+                            streamQuery.data?.mode === 'dash'
+                              ? (streamQuery.data.qualities ?? [])
+                              : []
+                          }
+                        />
+                      </div>
+                    ) : null}
                   </div>
 
                   {video.description ? (

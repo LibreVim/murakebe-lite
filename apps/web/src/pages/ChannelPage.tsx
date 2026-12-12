@@ -1,0 +1,162 @@
+import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+
+import { ChannelRowSkeleton } from '@/components/ChannelRow';
+import { GirihPattern } from '@/components/GirihPattern';
+import { Notice } from '@/components/Notice';
+import { SearchBar } from '@/components/SearchBar';
+import { SiteHeader } from '@/components/SiteHeader';
+import { StarMark } from '@/components/StarMark';
+import { VideoRow } from '@/components/VideoRow';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { api, shouldRetry } from '@/lib/api';
+import { errorMessage } from '@/lib/utils';
+
+const SKELETON_KEYS = ['one', 'two', 'three', 'four', 'five'];
+
+export function ChannelPage() {
+  const { id = '' } = useParams();
+  const navigate = useNavigate();
+
+  const channelQuery = useQuery({
+    queryKey: ['channel', id],
+    queryFn: () => api.channel(id),
+    enabled: id.length > 0,
+    staleTime: 10 * 60 * 1000,
+    retry: shouldRetry,
+  });
+
+  const channel = channelQuery.data;
+  useDocumentTitle(channel ? `${channel.name} — mihrab` : 'mihrab');
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset scroll on a new channel
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [id]);
+
+  const runSearch = (query: string) => {
+    navigate(`/results?q=${encodeURIComponent(query)}`);
+  };
+
+  return (
+    <div className="relative flex min-h-svh flex-col">
+      <GirihPattern />
+      <SiteHeader back>
+        <SearchBar onSubmit={runSearch} compact className="max-w-[520px]" placeholder="Search" />
+      </SiteHeader>
+
+      <main className="relative mx-auto w-full max-w-4xl flex-1 px-4 pb-10 sm:px-6">
+        {channelQuery.isError ? (
+          <Notice
+            eyebrow="Unavailable"
+            title="This channel could not be opened."
+            message={errorMessage(channelQuery.error)}
+            action={
+              <button type="button" className="btn-gold" onClick={() => channelQuery.refetch()}>
+                Try again
+              </button>
+            }
+          />
+        ) : channelQuery.isPending ? (
+          <div role="status" aria-busy="true" aria-label="Loading channel" className="pt-8">
+            <div className="flex items-center gap-4">
+              <div className="skeleton h-20 w-20 rounded-full" />
+              <div className="space-y-2">
+                <div className="skeleton h-5 w-48 rounded-sm" />
+                <div className="skeleton h-3 w-32 rounded-sm" />
+              </div>
+            </div>
+            <div className="mt-10 divide-y divide-line">
+              {SKELETON_KEYS.map((key) => (
+                <ChannelRowSkeleton key={key} />
+              ))}
+            </div>
+          </div>
+        ) : channel ? (
+          <>
+            <header className="relative mt-6 overflow-hidden rounded-[18px] border border-line bg-surface/35">
+              {channel.banner ? (
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-cover bg-center opacity-20 blur-2xl"
+                  style={{ backgroundImage: `url(${channel.banner})` }}
+                />
+              ) : null}
+
+              <div className="relative flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:gap-6 sm:p-7">
+                <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-full border border-gold/30 bg-surface-2 sm:h-24 sm:w-24">
+                  {channel.avatar ? (
+                    <img src={channel.avatar} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="grid h-full w-full place-items-center">
+                      <StarMark size={16} className="text-gold/45" />
+                    </div>
+                  )}
+                </div>
+
+                <div className="min-w-0">
+                  <p className="eyebrow">Channel</p>
+                  <h1 className="mt-1.5 font-serif text-[25px] leading-tight tracking-[-0.01em] text-fg sm:text-[30px]">
+                    {channel.name}
+                  </h1>
+                  <p className="mt-2 text-[11.5px] tracking-wide text-faint sm:text-[12px]">
+                    {[channel.handle, channel.subscribersText, channel.videosText]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                </div>
+              </div>
+
+              {channel.description ? (
+                <p className="relative max-w-3xl whitespace-pre-wrap px-5 pb-6 text-[12.5px] leading-relaxed text-muted/85 sm:px-7">
+                  {channel.description}
+                </p>
+              ) : null}
+            </header>
+
+            <div className="flex items-baseline justify-between pb-4 pt-9">
+              <p className="eyebrow">Videos</p>
+              <p className="text-[11px] tabular-nums tracking-wide text-faint">
+                {channel.videos.length} {channel.videos.length === 1 ? 'video' : 'videos'}
+              </p>
+            </div>
+
+            <div className="relative h-px w-full bg-line">
+              <StarMark
+                size={7}
+                className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-bg text-gold/70 [box-shadow:0_0_0_4px_var(--bg)]"
+              />
+            </div>
+
+            {channel.videos.length === 0 ? (
+              <Notice
+                eyebrow="Nothing here"
+                title="No videos are listed on this channel."
+                message="The channel may be empty, or its videos may be hidden from search."
+                action={
+                  <button type="button" className="btn-gold" onClick={() => navigate('/')}>
+                    Back to the niche
+                  </button>
+                }
+              />
+            ) : (
+              <>
+                <div className="divide-y divide-line">
+                  {channel.videos.map((video) => (
+                    <VideoRow key={video.id} result={video} />
+                  ))}
+                </div>
+                <div className="flex items-center justify-center gap-3 py-12 text-[9px] font-medium uppercase tracking-[0.26em] text-faint/75">
+                  <StarMark size={4} className="text-gold/45" />
+                  <span>End of videos</span>
+                  <StarMark size={4} className="text-gold/45" />
+                </div>
+              </>
+            )}
+          </>
+        ) : null}
+      </main>
+    </div>
+  );
+}

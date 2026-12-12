@@ -1,10 +1,11 @@
-import { existsSync } from 'node:fs';
+import { createReadStream, existsSync } from 'node:fs';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 
 import cors from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
 import Fastify from 'fastify';
+import { contentDisposition, normalizeDownloadHeight, prepareDownload } from './download.js';
 import {
   getManifest,
   getStreamInfo,
@@ -12,7 +13,14 @@ import {
   proxyMedia,
   StreamUnavailableError,
 } from './stream.js';
-import { getVideo, isVideoId, searchVideos } from './youtube.js';
+import {
+  getChannel,
+  getVideo,
+  isChannelId,
+  isVideoId,
+  searchChannels,
+  searchVideos,
+} from './youtube.js';
 
 const VERSION = '0.1.0';
 const HOST = process.env.HOST ?? '127.0.0.1';
@@ -27,7 +35,7 @@ const app = Fastify({
 await app.register(cors, {
   origin: true,
   methods: ['GET', 'HEAD', 'OPTIONS'],
-  exposedHeaders: ['Content-Length', 'Content-Range', 'Accept-Ranges'],
+  exposedHeaders: ['Content-Length', 'Content-Range', 'Accept-Ranges', 'Content-Disposition'],
 });
 
 app.get('/api/health', async () => ({
@@ -55,6 +63,46 @@ app.get('/api/search', async (request, reply) => {
   }
 });
 
+app.get('/api/channels', async (request, reply) => {
+  const query = (request.query as { q?: unknown }).q;
+  if (typeof query !== 'string' || query.trim().length === 0) {
+    return reply.code(400).send({ error: 'invalid_request', message: 'Missing search query' });
+  }
+
+  const q = query.trim().slice(0, 200);
+
+  try {
+    return await searchChannels(q);
+  } catch (error) {
+    request.log.error({ err: error }, 'channel search failed');
+    return reply.code(502).send({
+      error: 'search_failed',
+      message: 'Channel search is unavailable right now. Try again in a moment.',
+    });
+  }
+});
+
+app.get('/api/channel/:id', async (request, reply) => {
+  const { id } = request.params as { id: string };
+  if (!isChannelId(id)) {
+    return reply.code(400).send({ error: 'invalid_request', message: 'Invalid channel id' });
+  }
+
+  try {
+    const channel = await getChannel(id);
+    if (!channel) {
+      return reply.code(404).send({ error: 'not_found', message: 'This channel is not available' });
+    }
+    return channel;
+  } catch (error) {
+    request.log.error({ err: error, id }, 'channel lookup failed');
+    return reply.code(502).send({
+      error: 'channel_failed',
+      message: 'Could not load this channel. Try again in a moment.',
+    });
+  }
+});
+
 app.get('/api/video/:id', async (request, reply) => {
   const { id } = request.params as { id: string };
   if (!isVideoId(id)) {
@@ -72,6 +120,34 @@ app.get('/api/video/:id', async (request, reply) => {
     return reply.code(502).send({
       error: 'video_failed',
       message: 'Could not load this video. Try again in a moment.',
+    });
+  }
+});
+
+app.get('/api/download/:id', async (request, reply) => {
+  const { id } = request.params as { id: string };
+  if (!isVideoId(id)) {
+    return reply.code(400).send({ error: 'invalid_request', message: 'Invalid video id' });
+  }
+
+  const height = normalizeDownloadHeight((request.query as { height?: unknown }).height);
+
+  try {
+    const file = await prepareDownload(id, height);
+    reply.raw.on('close', () => void file.cleanup());
+
+    return reply
+      .header('content-type', 'video/mp4')
+      .header('content-length', String(file.size))
+      .header('content-disposition', contentDisposition(file.filename))
+      .header('cache-control', 'no-store')
+      .send(createReadStream(file.path));
+  } catch (error) {
+    request.log.warn({ err: error, id, height }, 'download failed');
+    const status = error instanceof StreamUnavailableError ? error.statusCode : 502;
+    return reply.code(status).send({
+      error: 'download_failed',
+      message: error instanceof Error ? error.message : 'The download could not be prepared.',
     });
   }
 });

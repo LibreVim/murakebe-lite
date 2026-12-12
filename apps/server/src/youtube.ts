@@ -1,4 +1,11 @@
-import type { SearchResponse, SearchResult, Video } from '@mihrab/shared';
+import type {
+  ChannelPage,
+  ChannelSearchResponse,
+  ChannelSummary,
+  SearchResponse,
+  SearchResult,
+  Video,
+} from '@mihrab/shared';
 import { formatDuration } from '@mihrab/shared';
 import { Innertube } from 'youtubei.js';
 
@@ -46,9 +53,15 @@ function isVideoNode(node: unknown): node is VideoNode {
   return typeof candidate.video_id === 'string' && candidate.title != null;
 }
 
+function normalizeUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  if (url.startsWith('//')) return `https:${url}`;
+  return url;
+}
+
 function bestThumbnail(thumbnails: ThumbnailLike[] | undefined): string | null {
   if (!thumbnails || thumbnails.length === 0) return null;
-  return thumbnails[thumbnails.length - 1]?.url ?? null;
+  return normalizeUrl(thumbnails[thumbnails.length - 1]?.url ?? null);
 }
 
 function toSearchResult(node: VideoNode): SearchResult | null {
@@ -68,7 +81,7 @@ function toSearchResult(node: VideoNode): SearchResult | null {
     channel: {
       id: node.author?.id ?? null,
       name: node.author?.name ?? 'Unknown',
-      avatar: node.author?.best_thumbnail?.url ?? null,
+      avatar: normalizeUrl(node.author?.best_thumbnail?.url),
     },
     thumbnail: bestThumbnail(node.thumbnails) ?? `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
     durationSeconds,
@@ -168,7 +181,7 @@ export async function getVideo(id: string): Promise<Video | null> {
     channel: {
       id: basic.channel?.id ?? basic.channel_id ?? null,
       name: basic.channel?.name ?? basic.author ?? owner?.name ?? 'Unknown',
-      avatar: owner?.best_thumbnail?.url ?? null,
+      avatar: normalizeUrl(owner?.best_thumbnail?.url),
     },
     thumbnail: bestThumbnail(basic.thumbnail) ?? `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
     durationSeconds,
@@ -178,5 +191,197 @@ export async function getVideo(id: string): Promise<Video | null> {
       text(info.primary_info?.relative_date) ??
       (basic.publish_date ? timeAgo(basic.publish_date) : null),
     live: Boolean(basic.is_live),
+  };
+}
+
+interface ChannelSearchNode {
+  type?: string;
+  id?: string;
+  author?: {
+    id?: string;
+    name?: TextLike;
+    best_thumbnail?: ThumbnailLike | null;
+  } | null;
+  /** youtubei.js exposes the handle in `subscriber_count` and subscribers in `video_count`. */
+  subscriber_count?: TextLike;
+  video_count?: TextLike;
+  description_snippet?: TextLike;
+}
+
+interface ChannelHeaderLike {
+  type?: string;
+  content?: {
+    metadata?: {
+      metadata_rows?: Array<{ metadata_parts?: Array<{ text?: TextLike }> }>;
+    } | null;
+    banner?: { image?: ThumbnailLike[] } | null;
+  } | null;
+}
+
+interface LockupNode {
+  content_id?: string;
+  content_type?: string;
+  metadata?: {
+    title?: TextLike;
+    metadata?: {
+      metadata_rows?: Array<{ metadata_parts?: Array<{ text?: TextLike }> }>;
+    } | null;
+  } | null;
+  content_image?: { image?: ThumbnailLike[] } | null;
+  duration?: { seconds?: number; text?: string };
+}
+
+function metaParts(row?: { metadata_parts?: Array<{ text?: TextLike }> }): string[] {
+  return (row?.metadata_parts ?? [])
+    .map((part) => text(part.text))
+    .filter((value): value is string => value != null);
+}
+
+function metaRows(node: LockupNode): string[][] {
+  return (node.metadata?.metadata?.metadata_rows ?? []).map(metaParts);
+}
+
+function toChannelSummary(node: ChannelSearchNode): ChannelSummary | null {
+  const id = node.id;
+  const name = text(node.author?.name);
+  if (!id || !name) return null;
+
+  const first = text(node.subscriber_count);
+  const second = text(node.video_count);
+  // The parser swaps the labels: handle ends up in `subscriber_count` and the
+  // subscriber total in `video_count`. Accept either ordering defensively.
+  const handle = first?.startsWith('@') ? first : second?.startsWith('@') ? second : null;
+  const stats = [first, second].filter(
+    (value): value is string => value != null && !value.startsWith('@'),
+  );
+  const subscribersText = stats.find((value) => /subscriber/i.test(value)) ?? stats[0] ?? null;
+  const videosText = stats.find((value) => /video/i.test(value)) ?? null;
+
+  return {
+    id,
+    name,
+    avatar: normalizeUrl(node.author?.best_thumbnail?.url),
+    handle,
+    subscribersText,
+    videosText,
+    description: text(node.description_snippet),
+  };
+}
+
+export async function searchChannels(query: string): Promise<ChannelSearchResponse> {
+  const yt = await getClient();
+  const search = await yt.search(query, { type: 'channel' });
+
+  const seen = new Set<string>();
+  const results: ChannelSummary[] = [];
+
+  for (const node of search.results) {
+    if (node.type !== 'Channel') continue;
+    const mapped = toChannelSummary(node as ChannelSearchNode);
+    if (!mapped || seen.has(mapped.id)) continue;
+    seen.add(mapped.id);
+    results.push(mapped);
+    if (results.length >= 20) break;
+  }
+
+  return { query, results };
+}
+
+function lockupToResult(node: LockupNode): SearchResult | null {
+  const id = node.content_id;
+  const title = text(node.metadata?.title);
+  if (!id || !title) return null;
+
+  if (node.content_type && node.content_type !== 'VIDEO' && node.content_type !== 'SHORT') {
+    return null;
+  }
+
+  const rows = metaRows(node);
+  const firstRow = rows[0] ?? [];
+  const seconds = node.duration?.seconds;
+  const durationSeconds =
+    typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? seconds : null;
+
+  return {
+    id,
+    title,
+    channel: { id: null, name: '', avatar: null },
+    thumbnail:
+      normalizeUrl(node.content_image?.image?.[0]?.url) ??
+      `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+    durationSeconds,
+    durationText: durationSeconds != null ? formatDuration(durationSeconds) : null,
+    viewsText: firstRow.find((value) => /view/i.test(value)) ?? firstRow[0] ?? null,
+    publishedText: firstRow.find((value) => /ago|streamed|premiere/i.test(value)) ?? null,
+    live: false,
+  };
+}
+
+const CHANNEL_ID = /^[A-Za-z0-9_-]{10,64}$/;
+
+export function isChannelId(value: string): boolean {
+  return CHANNEL_ID.test(value);
+}
+
+export async function getChannel(id: string): Promise<ChannelPage | null> {
+  const yt = await getClient();
+
+  let channel: Awaited<ReturnType<Innertube['getChannel']>>;
+  try {
+    channel = await yt.getChannel(id);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (/404|not found|unavailable|does not exist/i.test(message)) return null;
+    throw error;
+  }
+
+  const name = channel.metadata.title;
+  if (!name) return null;
+
+  const header = channel.header as ChannelHeaderLike | undefined;
+  const rows = header?.content?.metadata?.metadata_rows ?? [];
+  const firstRow = metaParts(rows[0]);
+  const secondRow = metaParts(rows[1]);
+  const stats = secondRow.length > 0 ? secondRow : firstRow.filter((v) => !v.startsWith('@'));
+  const handle = firstRow.find((value) => value.startsWith('@')) ?? null;
+  const subscribersText = stats.find((value) => /subscriber/i.test(value)) ?? stats[0] ?? null;
+  const videosText = stats.find((value) => /video/i.test(value)) ?? null;
+
+  const videos: SearchResult[] = [];
+  try {
+    const feed = await channel.getVideos();
+    const seen = new Set<string>();
+
+    for (const item of feed.videos) {
+      const node = item as unknown as LockupNode;
+      const mapped = lockupToResult(node);
+      if (!mapped || seen.has(mapped.id)) continue;
+      seen.add(mapped.id);
+      videos.push(mapped);
+      if (videos.length >= 40) break;
+    }
+  } catch (error) {
+    console.warn('Could not load channel videos for', id, error);
+  }
+
+  const summary = {
+    id,
+    name,
+    avatar: bestThumbnail(channel.metadata.avatar),
+    handle,
+    subscribersText,
+    videosText,
+    description: channel.metadata.description ?? null,
+    banner: bestThumbnail(header?.content?.banner?.image),
+  };
+
+  const channelInfo = { id, name, avatar: summary.avatar };
+
+  return {
+    ...summary,
+    videos: videos.map((video) => ({
+      ...video,
+      channel: video.channel.name === '' ? channelInfo : video.channel,
+    })),
   };
 }

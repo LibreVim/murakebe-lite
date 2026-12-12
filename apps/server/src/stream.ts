@@ -90,7 +90,7 @@ function pickVideoFormats(formats: YtFormat[]): YtFormat[] {
     // itag 18 carry audio and place their moov atom at the end of the file,
     // so they have no sidx to build a SegmentBase from.
     if (format.acodec && format.acodec !== 'none') return false;
-    return format.height <= 720;
+    return format.height <= 1080;
   });
 
   const byHeight = new Map<number, YtFormat>();
@@ -100,7 +100,7 @@ function pickVideoFormats(formats: YtFormat[]): YtFormat[] {
     if (!current || (format.tbr ?? 0) > (current.tbr ?? 0)) byHeight.set(height, format);
   }
 
-  return [...byHeight.values()].sort((a, b) => (b.height ?? 0) - (a.height ?? 0)).slice(0, 3);
+  return [...byHeight.values()].sort((a, b) => (b.height ?? 0) - (a.height ?? 0)).slice(0, 4);
 }
 
 function pickAudioFormat(formats: YtFormat[]): YtFormat | null {
@@ -283,7 +283,7 @@ async function runYtDlp(id: string): Promise<YtInfo> {
     '--retries',
     '2',
     '-f',
-    'bv*[height<=720][ext=mp4][vcodec^=avc1]+ba[ext=m4a]/b[height<=720][ext=mp4]/b',
+    'bv*[height<=1080][ext=mp4][vcodec^=avc1]+ba[ext=m4a]/b[height<=1080][ext=mp4]/b',
     `https://www.youtube.com/watch?v=${id}`,
   ];
 
@@ -419,6 +419,13 @@ export async function getStreamInfo(id: string): Promise<StreamInfo> {
       mode: 'dash',
       manifestUrl: `/api/stream/${id}/manifest.mpd`,
       maxHeight: maxHeight > 0 ? maxHeight : null,
+      qualities: stream.video
+        .filter((track) => track.height != null && track.height > 0)
+        .map((track) => ({
+          height: track.height as number,
+          width: track.width,
+          itag: track.itag,
+        })),
     };
   }
 

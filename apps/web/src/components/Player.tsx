@@ -1,6 +1,16 @@
 import type { StreamInfo, Video } from '@mihrab/shared';
 import type { MediaPlayerClass } from 'dashjs';
-import { Maximize, Minimize, Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import {
+  Check,
+  Maximize,
+  Minimize,
+  Pause,
+  Play,
+  RotateCcw,
+  SlidersHorizontal,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
@@ -13,6 +23,7 @@ import {
 
 import { StarLoader } from '@/components/StarLoader';
 import { StarMark } from '@/components/StarMark';
+import { apiUrl } from '@/lib/native';
 import { cn, formatClock, isEditableTarget } from '@/lib/utils';
 
 interface PlayerProps {
@@ -26,6 +37,7 @@ export function Player({ video, stream }: PlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const playerRef = useRef<MediaPlayerClass | null>(null);
+  const qualityMenuRef = useRef<HTMLDivElement>(null);
   const hideTimer = useRef<number | null>(null);
   const clickTimer = useRef<number | null>(null);
   const seekBarRef = useRef<HTMLDivElement>(null);
@@ -43,9 +55,12 @@ export function Player({ video, stream }: PlayerProps) {
   const [controlsVisible, setControlsVisible] = useState(true);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [quality, setQuality] = useState<number | 'auto'>('auto');
+  const [qualityMenuOpen, setQualityMenuOpen] = useState(false);
 
   const progress = duration > 0 ? Math.min(1, current / duration) : 0;
   const bufferedRatio = duration > 0 ? Math.min(1, buffered / duration) : 0;
+  const qualities = stream.mode === 'dash' ? (stream.qualities ?? []) : [];
 
   const clearHideTimer = useCallback(() => {
     if (hideTimer.current != null) {
@@ -77,7 +92,7 @@ export function Player({ video, stream }: PlayerProps) {
     setBuffered(0);
 
     if (stream.mode === 'progressive') {
-      element.src = stream.url;
+      element.src = apiUrl(stream.url);
       element.load();
       return () => {
         element.removeAttribute('src');
@@ -125,7 +140,7 @@ export function Player({ video, stream }: PlayerProps) {
           setWaiting(false);
         });
 
-        player.initialize(element, stream.manifestUrl, false);
+        player.initialize(element, apiUrl(stream.manifestUrl), false);
       })
       .catch(() => {
         if (!cancelled) {
@@ -233,6 +248,15 @@ export function Player({ video, stream }: PlayerProps) {
   }, []);
 
   useEffect(() => {
+    if (!qualityMenuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!qualityMenuRef.current?.contains(event.target as Node)) setQualityMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [qualityMenuOpen]);
+
+  useEffect(() => {
     return () => {
       clearHideTimer();
       if (clickTimer.current != null) window.clearTimeout(clickTimer.current);
@@ -254,6 +278,30 @@ export function Player({ video, stream }: PlayerProps) {
       element.pause();
     }
   }, [duration]);
+
+  const applyQuality = useCallback(
+    (value: number | 'auto') => {
+      setQuality(value);
+      setQualityMenuOpen(false);
+      revealControls();
+
+      const player = playerRef.current;
+      if (!player) return;
+
+      player.updateSettings({
+        streaming: { abr: { autoSwitchBitrate: { video: value === 'auto' } } },
+      });
+
+      if (value !== 'auto') {
+        try {
+          player.setRepresentationForTypeById('video', `v${value}`, true);
+        } catch {
+          // The player may not have initialized the stream yet; auto continues.
+        }
+      }
+    },
+    [revealControls],
+  );
 
   const seekTo = useCallback(
     (seconds: number) => {
@@ -453,7 +501,9 @@ export function Player({ video, stream }: PlayerProps) {
       <div
         className={cn(
           'absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-2.5 pb-2 pt-12 transition-opacity duration-300 sm:px-4 sm:pb-3 sm:pt-16',
-          controlsVisible || !playing ? 'opacity-100' : 'pointer-events-none opacity-0',
+          controlsVisible || !playing || qualityMenuOpen
+            ? 'opacity-100'
+            : 'pointer-events-none opacity-0',
         )}
       >
         <div
@@ -557,6 +607,58 @@ export function Player({ video, stream }: PlayerProps) {
               }}
               className="volume-range hidden w-20 cursor-pointer sm:block"
             />
+
+            {qualities.length > 0 ? (
+              <div ref={qualityMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQualityMenuOpen((value) => !value);
+                    revealControls();
+                  }}
+                  aria-label="Playback quality"
+                  aria-haspopup="menu"
+                  aria-expanded={qualityMenuOpen}
+                  className="flex h-8 items-center gap-1 rounded-full px-2 text-[11px] font-medium tabular-nums text-white/85 transition-colors hover:bg-white/10 hover:text-white"
+                >
+                  <SlidersHorizontal size={14} strokeWidth={1.9} aria-hidden="true" />
+                  <span>{quality === 'auto' ? 'Auto' : `${quality}p`}</span>
+                </button>
+
+                {qualityMenuOpen ? (
+                  <div
+                    role="menu"
+                    aria-label="Playback quality"
+                    className="absolute bottom-full right-0 z-40 mb-2 w-32 overflow-hidden rounded-xl border border-white/15 bg-black/95 py-1 shadow-[0_12px_40px_rgb(0_0_0/0.6)] backdrop-blur"
+                  >
+                    {[
+                      { label: 'Auto', value: 'auto' as const },
+                      ...qualities.map((option) => ({
+                        label: `${option.height}p`,
+                        value: option.height as number,
+                      })),
+                    ].map((option) => (
+                      <button
+                        key={String(option.value)}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={quality === option.value}
+                        onClick={() => applyQuality(option.value)}
+                        className={cn(
+                          'flex w-full items-center justify-between px-3 py-2 text-left text-[12px] transition-colors hover:bg-white/10',
+                          quality === option.value ? 'text-gold-bright' : 'text-white/80',
+                        )}
+                      >
+                        <span>{option.label}</span>
+                        {quality === option.value ? (
+                          <Check size={13} strokeWidth={2.2} aria-hidden="true" />
+                        ) : null}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
 
             <button
               type="button"

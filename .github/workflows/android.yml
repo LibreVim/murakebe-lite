@@ -1,0 +1,78 @@
+name: Android APK
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web app
+        run: pnpm --filter @mihrab/web build
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK
+        run: |
+          yes | sdkmanager --licenses > /dev/null
+          sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
+
+      - name: Decode release keystore
+        if: ${{ secrets.MIHRAB_KEYSTORE_BASE64 != '' }}
+        run: echo "${{ secrets.MIHRAB_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/mihrab.jks"
+
+      - name: Sync Capacitor
+        working-directory: apps/android
+        run: pnpm exec cap sync android
+
+      - name: Build APK
+        working-directory: apps/android/android
+        env:
+          MIHRAB_KEYSTORE: ${{ secrets.MIHRAB_KEYSTORE_BASE64 != '' && format('{0}/mihrab.jks', runner.temp) || '' }}
+          MIHRAB_KEYSTORE_PASSWORD: ${{ secrets.MIHRAB_KEYSTORE_PASSWORD }}
+          MIHRAB_KEY_ALIAS: ${{ secrets.MIHRAB_KEY_ALIAS }}
+          MIHRAB_KEY_PASSWORD: ${{ secrets.MIHRAB_KEY_PASSWORD }}
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          ./gradlew assembleRelease
+
+      - name: Collect APK
+        run: |
+          mkdir -p artifacts
+          cp apps/android/android/app/build/outputs/apk/release/app-release.apk \
+            "artifacts/mihrab-${GITHUB_REF_NAME:-local}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mihrab-apk
+          path: artifacts/*.apk
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*.apk
+          generate_release_notes: true

@@ -50,7 +50,7 @@ export function SiteHeader({
   return (
     <header
       className={cn(
-        'sticky top-0 z-40 w-full transition-colors duration-300',
+        'sticky top-0 z-40 w-full pt-[env(safe-area-inset-top)] transition-colors duration-300',
         bordered ? 'border-b border-line bg-bg/80 backdrop-blur-xl' : 'bg-transparent',
         className,
       )}

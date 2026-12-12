@@ -44,11 +44,20 @@ export const VideoSchema = z.object({
 
 export type Video = z.infer<typeof VideoSchema>;
 
+export const StreamQualitySchema = z.object({
+  height: z.number().int(),
+  width: z.number().int().nullable(),
+  itag: z.string(),
+});
+
+export type StreamQuality = z.infer<typeof StreamQualitySchema>;
+
 export const StreamInfoSchema = z.discriminatedUnion('mode', [
   z.object({
     mode: z.literal('dash'),
     manifestUrl: z.string(),
     maxHeight: z.number().nullable(),
+    qualities: z.array(StreamQualitySchema).optional(),
   }),
   z.object({
     mode: z.literal('progressive'),
@@ -59,6 +68,32 @@ export const StreamInfoSchema = z.discriminatedUnion('mode', [
 ]);
 
 export type StreamInfo = z.infer<typeof StreamInfoSchema>;
+
+export const ChannelSummarySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  avatar: z.string().nullable(),
+  handle: z.string().nullable(),
+  subscribersText: z.string().nullable(),
+  videosText: z.string().nullable(),
+  description: z.string().nullable(),
+});
+
+export type ChannelSummary = z.infer<typeof ChannelSummarySchema>;
+
+export const ChannelSearchResponseSchema = z.object({
+  query: z.string(),
+  results: z.array(ChannelSummarySchema),
+});
+
+export type ChannelSearchResponse = z.infer<typeof ChannelSearchResponseSchema>;
+
+export const ChannelPageSchema = ChannelSummarySchema.extend({
+  banner: z.string().nullable(),
+  videos: z.array(SearchResultSchema),
+});
+
+export type ChannelPage = z.infer<typeof ChannelPageSchema>;
 
 export const HealthSchema = z.object({
   ok: z.boolean(),

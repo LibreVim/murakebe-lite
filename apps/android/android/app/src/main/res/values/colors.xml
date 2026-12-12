@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="mihrab_ink">#0B0F14</color>
+    <color name="mihrab_gold">#C9A45C</color>
+    <color name="colorPrimary">#0B0F14</color>
+    <color name="colorPrimaryDark">#0B0F14</color>
+    <color name="colorAccent">#C9A45C</color>
+</resources>
