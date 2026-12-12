@@ -1,0 +1,24 @@
+{
+  "name": "mihrab",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "dev:web": "pnpm --filter @mihrab/web dev",
+    "dev:server": "pnpm --filter @mihrab/server dev",
+    "build": "pnpm --filter @mihrab/web build",
+    "start": "pnpm --filter @mihrab/server start",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "lint": "biome check .",
+    "format": "biome format --write ."
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "typescript": "^7.0.2"
+  }
+}

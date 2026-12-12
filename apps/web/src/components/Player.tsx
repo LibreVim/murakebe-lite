@@ -1,0 +1,578 @@
+import type { StreamInfo, Video } from '@mihrab/shared';
+import type { MediaPlayerClass } from 'dashjs';
+import { Maximize, Minimize, Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+
+import { StarLoader } from '@/components/StarLoader';
+import { StarMark } from '@/components/StarMark';
+import { cn, formatClock, isEditableTarget } from '@/lib/utils';
+
+interface PlayerProps {
+  video: Video;
+  stream: StreamInfo;
+}
+
+const HIDE_DELAY_MS = 2600;
+
+export function Player({ video, stream }: PlayerProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const playerRef = useRef<MediaPlayerClass | null>(null);
+  const hideTimer = useRef<number | null>(null);
+  const clickTimer = useRef<number | null>(null);
+  const seekBarRef = useRef<HTMLDivElement>(null);
+
+  const [attempt, setAttempt] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [waiting, setWaiting] = useState(true);
+  const [ended, setEnded] = useState(false);
+  const [duration, setDuration] = useState(video.durationSeconds ?? 0);
+  const [current, setCurrent] = useState(0);
+  const [buffered, setBuffered] = useState(0);
+  const [volume, setVolume] = useState(1);
+  const [muted, setMuted] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const [dragging, setDragging] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const progress = duration > 0 ? Math.min(1, current / duration) : 0;
+  const bufferedRatio = duration > 0 ? Math.min(1, buffered / duration) : 0;
+
+  const clearHideTimer = useCallback(() => {
+    if (hideTimer.current != null) {
+      window.clearTimeout(hideTimer.current);
+      hideTimer.current = null;
+    }
+  }, []);
+
+  const revealControls = useCallback(() => {
+    setControlsVisible(true);
+    clearHideTimer();
+    const element = videoRef.current;
+    if (element && !element.paused) {
+      hideTimer.current = window.setTimeout(() => {
+        setControlsVisible(false);
+      }, HIDE_DELAY_MS);
+    }
+  }, [clearHideTimer]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt forces a fresh player on reload
+  useEffect(() => {
+    const element = videoRef.current;
+    if (!element) return;
+
+    setError(null);
+    setWaiting(true);
+    setEnded(false);
+    setCurrent(0);
+    setBuffered(0);
+
+    if (stream.mode === 'progressive') {
+      element.src = stream.url;
+      element.load();
+      return () => {
+        element.removeAttribute('src');
+        element.load();
+      };
+    }
+
+    let cancelled = false;
+    let player: MediaPlayerClass | null = null;
+
+    void import('dashjs')
+      .then((module) => {
+        if (cancelled) return;
+        player = module.MediaPlayer().create();
+        playerRef.current = player;
+
+        const compact = window.matchMedia('(max-width: 640px)').matches;
+        player.updateSettings({
+          streaming: {
+            abr: {
+              initialBitrate: {
+                video: compact ? 500_000 : 1_000_000,
+                audio: 128_000,
+              },
+            },
+          },
+        });
+
+        player.on('streamInitialized', () => {
+          setWaiting(false);
+        });
+
+        player.on('error', (event: unknown) => {
+          const message =
+            event != null &&
+            typeof event === 'object' &&
+            'error' in event &&
+            event.error != null &&
+            typeof event.error === 'object' &&
+            'message' in event.error &&
+            typeof event.error.message === 'string'
+              ? event.error.message
+              : 'The video could not be played.';
+          setError(message);
+          setWaiting(false);
+        });
+
+        player.initialize(element, stream.manifestUrl, false);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setError('The video player could not be loaded.');
+          setWaiting(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      player?.reset();
+      playerRef.current = null;
+    };
+  }, [stream, attempt]);
+
+  useEffect(() => {
+    const element = videoRef.current;
+    if (!element) return;
+
+    const syncDuration = () => {
+      if (Number.isFinite(element.duration) && element.duration > 0) {
+        setDuration(element.duration);
+      }
+    };
+
+    const syncBuffered = () => {
+      const ranges = element.buffered;
+      if (ranges.length > 0) {
+        setBuffered(ranges.end(ranges.length - 1));
+      }
+    };
+
+    const onPlay = () => {
+      setPlaying(true);
+      setEnded(false);
+      revealControls();
+    };
+    const onPause = () => {
+      setPlaying(false);
+      setControlsVisible(true);
+      clearHideTimer();
+    };
+    const onTimeUpdate = () => {
+      setCurrent(element.currentTime);
+      syncBuffered();
+    };
+    const onWaiting = () => setWaiting(true);
+    const onPlaying = () => {
+      setWaiting(false);
+    };
+    const onCanPlay = () => {
+      setWaiting(false);
+      syncDuration();
+    };
+    const onEnded = () => {
+      setEnded(true);
+      setPlaying(false);
+      setControlsVisible(true);
+      clearHideTimer();
+    };
+    const onVolume = () => {
+      setVolume(element.volume);
+      setMuted(element.muted);
+    };
+    const onError = () => {
+      if (stream.mode === 'progressive' && element.error) {
+        setError('This video could not be loaded.');
+        setWaiting(false);
+      }
+    };
+
+    element.addEventListener('loadedmetadata', syncDuration);
+    element.addEventListener('durationchange', syncDuration);
+    element.addEventListener('progress', syncBuffered);
+    element.addEventListener('play', onPlay);
+    element.addEventListener('pause', onPause);
+    element.addEventListener('timeupdate', onTimeUpdate);
+    element.addEventListener('waiting', onWaiting);
+    element.addEventListener('playing', onPlaying);
+    element.addEventListener('canplay', onCanPlay);
+    element.addEventListener('ended', onEnded);
+    element.addEventListener('volumechange', onVolume);
+    element.addEventListener('error', onError);
+
+    return () => {
+      element.removeEventListener('loadedmetadata', syncDuration);
+      element.removeEventListener('durationchange', syncDuration);
+      element.removeEventListener('progress', syncBuffered);
+      element.removeEventListener('play', onPlay);
+      element.removeEventListener('pause', onPause);
+      element.removeEventListener('timeupdate', onTimeUpdate);
+      element.removeEventListener('waiting', onWaiting);
+      element.removeEventListener('playing', onPlaying);
+      element.removeEventListener('canplay', onCanPlay);
+      element.removeEventListener('ended', onEnded);
+      element.removeEventListener('volumechange', onVolume);
+      element.removeEventListener('error', onError);
+    };
+  }, [clearHideTimer, revealControls, stream.mode]);
+
+  useEffect(() => {
+    const onChange = () => setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearHideTimer();
+      if (clickTimer.current != null) window.clearTimeout(clickTimer.current);
+    };
+  }, [clearHideTimer]);
+
+  const togglePlay = useCallback(() => {
+    const element = videoRef.current;
+    if (!element) return;
+
+    if (element.paused || element.ended) {
+      if (element.ended || (duration > 0 && element.currentTime >= duration - 0.25)) {
+        element.currentTime = 0;
+      }
+      void element.play().catch(() => {
+        setError('Playback was blocked by the browser. Press play again.');
+      });
+    } else {
+      element.pause();
+    }
+  }, [duration]);
+
+  const seekTo = useCallback(
+    (seconds: number) => {
+      const element = videoRef.current;
+      if (!element || duration <= 0) return;
+      const next = Math.min(Math.max(seconds, 0), duration);
+      element.currentTime = next;
+      setCurrent(next);
+    },
+    [duration],
+  );
+
+  const ratioFromClientX = (clientX: number): number => {
+    const bar = seekBarRef.current;
+    if (!bar) return 0;
+    const rect = bar.getBoundingClientRect();
+    if (rect.width === 0) return 0;
+    return Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+  };
+
+  const seekFromClientX = (clientX: number) => {
+    if (duration <= 0) return;
+    seekTo(ratioFromClientX(clientX) * duration);
+  };
+
+  const onSeekPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDragging(true);
+    seekFromClientX(event.clientX);
+  };
+
+  const onSeekPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!dragging) return;
+    seekFromClientX(event.clientX);
+  };
+
+  const endSeek = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    setDragging(false);
+  };
+
+  const toggleFullscreen = useCallback(async () => {
+    const container = containerRef.current;
+    if (!container) return;
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await container.requestFullscreen();
+      }
+    } catch {
+      // Fullscreen can be rejected (for example on some iOS browsers).
+    }
+  }, []);
+
+  const onSurfaceClick = () => {
+    if (clickTimer.current != null) {
+      window.clearTimeout(clickTimer.current);
+      clickTimer.current = null;
+      void toggleFullscreen();
+      return;
+    }
+    clickTimer.current = window.setTimeout(() => {
+      clickTimer.current = null;
+      togglePlay();
+    }, 220);
+  };
+
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (isEditableTarget(event.target)) return;
+
+    switch (event.key) {
+      case ' ':
+      case 'k':
+      case 'K':
+        event.preventDefault();
+        togglePlay();
+        break;
+      case 'ArrowLeft':
+        event.preventDefault();
+        seekTo(current - 5);
+        break;
+      case 'ArrowRight':
+        event.preventDefault();
+        seekTo(current + 5);
+        break;
+      case 'm':
+      case 'M': {
+        event.preventDefault();
+        const element = videoRef.current;
+        if (element) element.muted = !element.muted;
+        break;
+      }
+      case 'f':
+      case 'F':
+        event.preventDefault();
+        void toggleFullscreen();
+        break;
+      default:
+        break;
+    }
+    revealControls();
+  };
+
+  const volumeLabel = useMemo(() => {
+    if (muted || volume === 0) return 'Unmute';
+    return 'Mute';
+  }, [muted, volume]);
+
+  return (
+    <div
+      ref={containerRef}
+      role="application"
+      aria-label="Video player"
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: the player captures keyboard shortcuts
+      tabIndex={0}
+      onKeyDown={onKeyDown}
+      onPointerMove={revealControls}
+      onPointerDown={revealControls}
+      className={cn(
+        'group/player relative isolate aspect-video w-full overflow-hidden rounded-[14px] border border-gold/25 bg-black shadow-[var(--shadow)]',
+        'outline-none focus-visible:border-gold/60',
+      )}
+    >
+      {/* biome-ignore lint/a11y/useMediaCaption: videos are watched without captions */}
+      <video
+        ref={videoRef}
+        poster={video.thumbnail ?? undefined}
+        playsInline
+        preload="metadata"
+        aria-label={video.title}
+        className="h-full w-full bg-black object-contain"
+        onClick={onSurfaceClick}
+        onDoubleClick={(event) => {
+          event.preventDefault();
+          void toggleFullscreen();
+        }}
+      />
+
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+        <span className="absolute left-2.5 top-2.5 h-3.5 w-3.5 border-l border-t border-gold/45" />
+        <span className="absolute right-2.5 top-2.5 h-3.5 w-3.5 border-r border-t border-gold/45" />
+        <span className="absolute bottom-2.5 left-2.5 h-3.5 w-3.5 border-b border-l border-gold/45" />
+        <span className="absolute bottom-2.5 right-2.5 h-3.5 w-3.5 border-b border-r border-gold/45" />
+      </div>
+
+      {waiting && !error ? (
+        <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-black/25">
+          <StarLoader size={26} />
+        </div>
+      ) : null}
+
+      {!playing && !waiting && !error ? (
+        <button
+          type="button"
+          onClick={togglePlay}
+          aria-label={ended ? 'Replay' : 'Play'}
+          className="absolute left-1/2 top-1/2 z-10 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-turquoise/90 text-[#04110f] shadow-[0_0_60px_rgb(58_166_160/0.35)] transition-all duration-200 hover:scale-105 hover:bg-turquoise sm:h-[72px] sm:w-[72px]"
+        >
+          {ended ? (
+            <RotateCcw size={26} strokeWidth={1.8} aria-hidden="true" />
+          ) : (
+            <Play
+              size={26}
+              strokeWidth={1.8}
+              fill="currentColor"
+              className="ml-1"
+              aria-hidden="true"
+            />
+          )}
+        </button>
+      ) : null}
+
+      {error ? (
+        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-black/85 px-6 text-center">
+          <StarMark size={18} className="text-gold/60" />
+          <p className="font-serif text-[24px] leading-tight text-[#f2ead9]">
+            The screen went dark.
+          </p>
+          <p className="max-w-md text-[12.5px] leading-relaxed text-white/55">{error}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              setAttempt((value) => value + 1);
+            }}
+            className="mt-2 rounded-full border border-gold/40 px-4 py-2 text-[12px] font-medium text-[#e0bf7a] transition-colors hover:bg-gold/10 hover:text-white"
+          >
+            Reload player
+          </button>
+        </div>
+      ) : null}
+
+      <div
+        className={cn(
+          'absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-2.5 pb-2 pt-12 transition-opacity duration-300 sm:px-4 sm:pb-3 sm:pt-16',
+          controlsVisible || !playing ? 'opacity-100' : 'pointer-events-none opacity-0',
+        )}
+      >
+        <div
+          ref={seekBarRef}
+          role="slider"
+          tabIndex={0}
+          aria-label="Seek"
+          aria-valuemin={0}
+          aria-valuemax={Math.round(duration)}
+          aria-valuenow={Math.round(current)}
+          aria-valuetext={`${formatClock(current)} of ${formatClock(duration)}`}
+          onPointerDown={onSeekPointerDown}
+          onPointerMove={onSeekPointerMove}
+          onPointerUp={endSeek}
+          onPointerCancel={endSeek}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowLeft') {
+              event.preventDefault();
+              seekTo(current - 5);
+            } else if (event.key === 'ArrowRight') {
+              event.preventDefault();
+              seekTo(current + 5);
+            } else if (event.key === 'Home') {
+              event.preventDefault();
+              seekTo(0);
+            } else if (event.key === 'End') {
+              event.preventDefault();
+              seekTo(duration);
+            }
+          }}
+          className="group/seek relative flex h-4 w-full cursor-pointer touch-none items-center"
+        >
+          <div className="relative h-[3px] w-full overflow-visible rounded-full bg-white/20">
+            <div
+              className="absolute inset-y-0 left-0 rounded-full bg-white/30"
+              style={{ width: `${bufferedRatio * 100}%` }}
+            />
+            <div
+              className="absolute inset-y-0 left-0 rounded-full bg-gold"
+              style={{ width: `${progress * 100}%` }}
+            />
+            <div
+              className={cn(
+                'absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gold shadow-[0_0_0_3px_rgb(0_0_0/0.25)] transition-opacity',
+                dragging ? 'opacity-100' : 'opacity-0 group-hover/seek:opacity-100',
+              )}
+              style={{ left: `${progress * 100}%` }}
+            />
+          </div>
+        </div>
+
+        <div className="mt-1.5 flex items-center gap-1.5 text-white sm:gap-2.5">
+          <button
+            type="button"
+            onClick={togglePlay}
+            aria-label={playing ? 'Pause' : 'Play'}
+            className="grid h-8 w-8 place-items-center rounded-full text-white/85 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            {playing ? (
+              <Pause size={17} fill="currentColor" aria-hidden="true" />
+            ) : (
+              <Play size={17} fill="currentColor" className="ml-0.5" aria-hidden="true" />
+            )}
+          </button>
+
+          <span className="select-none text-[11px] tabular-nums tracking-wide text-white/75">
+            {formatClock(current)} <span className="mx-0.5 text-white/35">/</span>{' '}
+            {formatClock(duration)}
+          </span>
+
+          <div className="ml-auto flex items-center gap-1 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const element = videoRef.current;
+                if (element) element.muted = !element.muted;
+              }}
+              aria-label={volumeLabel}
+              className="grid h-8 w-8 place-items-center rounded-full text-white/85 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              {muted || volume === 0 ? (
+                <VolumeX size={17} aria-hidden="true" />
+              ) : (
+                <Volume2 size={17} aria-hidden="true" />
+              )}
+            </button>
+
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={muted ? 0 : volume}
+              aria-label="Volume"
+              onChange={(event) => {
+                const element = videoRef.current;
+                if (!element) return;
+                const value = Number(event.target.value);
+                element.volume = value;
+                element.muted = value === 0;
+              }}
+              className="volume-range hidden w-20 cursor-pointer sm:block"
+            />
+
+            <button
+              type="button"
+              onClick={() => void toggleFullscreen()}
+              aria-label={fullscreen ? 'Exit full screen' : 'Full screen'}
+              className="grid h-8 w-8 place-items-center rounded-full text-white/85 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              {fullscreen ? (
+                <Minimize size={17} aria-hidden="true" />
+              ) : (
+                <Maximize size={17} aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

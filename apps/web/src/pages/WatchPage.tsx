@@ -1,0 +1,221 @@
+import { useQuery } from '@tanstack/react-query';
+import { ChevronDown } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+
+import { GirihPattern } from '@/components/GirihPattern';
+import { Notice } from '@/components/Notice';
+import { Player } from '@/components/Player';
+import { SearchBar } from '@/components/SearchBar';
+import { SiteHeader } from '@/components/SiteHeader';
+import { StarLoader } from '@/components/StarLoader';
+import { StarMark } from '@/components/StarMark';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { ApiError, api, shouldRetry } from '@/lib/api';
+import { cn, errorMessage } from '@/lib/utils';
+
+export function WatchPage() {
+  const { id = '' } = useParams();
+  const navigate = useNavigate();
+  const [descriptionOpen, setDescriptionOpen] = useState(false);
+
+  const videoQuery = useQuery({
+    queryKey: ['video', id],
+    queryFn: () => api.video(id),
+    enabled: id.length > 0,
+    staleTime: 10 * 60 * 1000,
+    retry: shouldRetry,
+  });
+
+  const streamQuery = useQuery({
+    queryKey: ['stream', id],
+    queryFn: () => api.stream(id),
+    // Wait for metadata first so an unavailable video does not trigger a
+    // second, expensive yt-dlp lookup.
+    enabled: videoQuery.isSuccess,
+    staleTime: 30 * 60 * 1000,
+    retry: shouldRetry,
+  });
+
+  const video = videoQuery.data;
+  useDocumentTitle(video ? `${video.title} — mihrab` : 'mihrab');
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset scroll on a new video
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [id]);
+
+  const runSearch = (query: string) => {
+    navigate(`/results?q=${encodeURIComponent(query)}`);
+  };
+
+  const notFound =
+    videoQuery.error instanceof ApiError &&
+    (videoQuery.error.status === 404 || videoQuery.error.status === 400);
+
+  return (
+    <div className="relative flex min-h-svh flex-col">
+      <GirihPattern />
+      <SiteHeader back>
+        <SearchBar onSubmit={runSearch} compact className="max-w-[520px]" placeholder="Search" />
+      </SiteHeader>
+
+      <main className="relative mx-auto w-full max-w-[1080px] flex-1 px-3 pb-6 pt-5 sm:px-6 sm:pt-8">
+        {notFound ? (
+          <Notice
+            eyebrow="Unavailable"
+            title="This video is no longer here."
+            message="It may be private, removed, or blocked in your region."
+            action={
+              <button type="button" className="btn-gold" onClick={() => navigate('/')}>
+                Back to the niche
+              </button>
+            }
+          />
+        ) : (
+          <>
+            <div className="relative">
+              {video?.thumbnail ? (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-8 top-4 -z-10 h-[60%] rounded-[48px] bg-cover bg-center opacity-25 blur-3xl sm:inset-x-24"
+                  style={{ backgroundImage: `url(${video.thumbnail})` }}
+                />
+              ) : null}
+
+              {video && streamQuery.data ? (
+                <Player video={video} stream={streamQuery.data} />
+              ) : streamQuery.isError ? (
+                <div className="relative flex aspect-video w-full flex-col items-center justify-center gap-4 rounded-[14px] border border-gold/25 bg-black px-6 text-center">
+                  <StarMark size={16} className="text-gold/60" />
+                  <p className="max-w-sm text-[13px] leading-relaxed text-white/60">
+                    {errorMessage(streamQuery.error)}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void streamQuery.refetch()}
+                    className="rounded-full border border-gold/40 px-4 py-2 text-[12px] font-medium text-gold-bright transition-colors hover:bg-gold/10 hover:text-fg"
+                  >
+                    Try again
+                  </button>
+                </div>
+              ) : (
+                <div className="relative aspect-video w-full overflow-hidden rounded-[14px] border border-gold/25 bg-black">
+                  {video?.thumbnail ? (
+                    <img
+                      src={video.thumbnail}
+                      alt=""
+                      className="absolute inset-0 h-full w-full scale-[1.01] object-cover opacity-45"
+                    />
+                  ) : null}
+                  <div className="absolute inset-0 bg-black/45" />
+                  <StarLoader
+                    label="Preparing the screen"
+                    size={26}
+                    className="absolute inset-0 m-auto h-fit"
+                  />
+                </div>
+              )}
+            </div>
+
+            <section className="mt-6 sm:mt-8">
+              {video ? (
+                <>
+                  <h1 className="max-w-4xl text-[19px] font-semibold leading-[1.35] tracking-[-0.01em] text-fg sm:text-[24px] sm:leading-[1.3]">
+                    {video.title}
+                  </h1>
+
+                  <div className="mt-4 flex items-center gap-3 sm:mt-5">
+                    <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full border border-gold/30 bg-surface-2 sm:h-10 sm:w-10">
+                      {video.channel.avatar ? (
+                        <img
+                          src={video.channel.avatar}
+                          alt=""
+                          loading="lazy"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="grid h-full w-full place-items-center">
+                          <StarMark size={8} className="text-gold/50" />
+                        </div>
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-[13.5px] font-medium text-fg sm:text-[14px]">
+                        {video.channel.name}
+                      </p>
+                      <p className="mt-0.5 text-[11.5px] text-muted sm:text-[12px]">
+                        {[video.viewsText, video.publishedText].filter(Boolean).join(' · ')}
+                      </p>
+                    </div>
+                  </div>
+
+                  {video.description ? (
+                    <div className="mt-6 border-t border-line-strong sm:mt-7">
+                      <button
+                        type="button"
+                        onClick={() => setDescriptionOpen((value) => !value)}
+                        aria-expanded={descriptionOpen}
+                        className="flex w-full items-center gap-2 py-3.5 text-left"
+                      >
+                        <StarMark size={5} className="text-gold/60" />
+                        <span className="eyebrow">Description</span>
+                        <ChevronDown
+                          size={15}
+                          strokeWidth={1.6}
+                          className={cn(
+                            'ml-auto text-muted transition-transform duration-300',
+                            descriptionOpen && 'rotate-180',
+                          )}
+                          aria-hidden="true"
+                        />
+                      </button>
+
+                      {descriptionOpen ? (
+                        <div className="max-w-3xl whitespace-pre-wrap pb-7 text-[13px] leading-relaxed text-muted">
+                          {video.description}
+                        </div>
+                      ) : (
+                        <p className="line-clamp-2 mb-4 max-w-3xl text-[12.5px] leading-relaxed text-muted/75">
+                          {video.description}
+                        </p>
+                      )}
+                    </div>
+                  ) : null}
+                </>
+              ) : videoQuery.isError ? (
+                <Notice
+                  eyebrow="Unavailable"
+                  title="Could not load this video."
+                  message={errorMessage(videoQuery.error)}
+                  action={
+                    <button type="button" className="btn-gold" onClick={() => videoQuery.refetch()}>
+                      Try again
+                    </button>
+                  }
+                />
+              ) : (
+                <div
+                  className="mt-7 space-y-3"
+                  role="status"
+                  aria-busy="true"
+                  aria-label="Loading video details"
+                >
+                  <div className="skeleton h-6 w-3/4 rounded-sm" />
+                  <div className="skeleton h-4 w-40 rounded-sm" />
+                </div>
+              )}
+            </section>
+
+            <div className="flex flex-col items-center gap-3 pb-10 pt-20 opacity-80 sm:pt-28">
+              <StarMark size={6} className="text-gold/35" />
+              <p className="text-[9px] font-medium uppercase tracking-[0.28em] text-faint/70">
+                End of page
+              </p>
+            </div>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
