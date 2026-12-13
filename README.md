@@ -12,6 +12,24 @@ playback with manual quality selection, MP4 downloads, light/dark themes, and a
 keyboard-friendly interface. The Android app shares the same React UI inside Capacitor and
 runs its own extraction server on device with NewPipeExtractor, so it works without a PC.
 
+The web client is bilingual (English and Turkish) and ships a settings page for language,
+theme and the default playback quality. Watch history and the clean/ad playback choice
+are next.
+
+## Languages
+
+Strings live in `apps/web/src/i18n/locales`. English is the source of truth; every other
+locale is typed against it, so a missing key fails `pnpm typecheck`. Adding a language is
+two steps:
+
+1. Copy `locales/en.ts`, translate the values, and `satisfies Translation`.
+2. Register it in `apps/web/src/i18n/registry.ts` (label, `dir`, font) and in
+   `LANGUAGE_CODES` in `packages/shared/src/index.ts` so the server can fetch YouTube
+   metadata in that language.
+
+The registry carries `dir` and a font token, so a right-to-left language can be added
+without touching layout code.
+
 ## Requirements
 
 - Node.js 22+

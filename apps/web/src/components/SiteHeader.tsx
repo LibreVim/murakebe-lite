@@ -1,21 +1,26 @@
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Settings } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 
-import { StarMark } from '@/components/StarMark';
+import { LanguageMenu } from '@/components/LanguageMenu';
+import { MihrabMark } from '@/components/MihrabMark';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { cn } from '@/lib/utils';
 
 export function Brand({ className }: { className?: string }) {
+  const { t } = useTranslation();
+
   return (
     <Link
       to="/"
-      aria-label="mihrab home"
+      aria-label={t('common.home')}
       className={cn('group flex shrink-0 items-center gap-2.5', className)}
     >
-      <StarMark
-        size={13}
-        className="text-gold transition-transform duration-500 group-hover:rotate-45"
+      <MihrabMark
+        variant="compact"
+        size={18}
+        className="transition-transform duration-700 group-hover:rotate-45"
       />
       <span className="font-serif text-[21px] font-medium leading-none tracking-[-0.025em] text-fg">
         mihrab
@@ -37,7 +42,10 @@ export function SiteHeader({
   bordered = true,
   className,
 }: SiteHeaderProps) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
+  const onSettings = location.pathname === '/settings';
 
   const goBack = () => {
     if (window.history.length > 1) {
@@ -55,13 +63,13 @@ export function SiteHeader({
         className,
       )}
     >
-      <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-3 px-4 sm:px-6">
+      <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-2 px-4 sm:gap-3 sm:px-6">
         <div className="flex shrink-0 items-center">
           {back ? (
             <button
               type="button"
               onClick={goBack}
-              aria-label="Go back"
+              aria-label={t('common.back')}
               className="-ml-2 grid h-9 w-9 place-items-center rounded-full text-muted transition-colors hover:bg-surface hover:text-fg"
             >
               <ArrowLeft size={18} strokeWidth={1.6} aria-hidden="true" />
@@ -75,8 +83,24 @@ export function SiteHeader({
           <div className="flex min-w-0 flex-1 justify-center px-0.5 sm:px-4">{children}</div>
         ) : null}
 
-        <div className={cn('flex shrink-0 items-center', children ? '' : 'ml-auto')}>
-          <ThemeToggle />
+        <div className={cn('flex shrink-0 items-center gap-0.5', children ? '' : 'ml-auto')}>
+          <ThemeToggle className="hidden sm:grid" />
+          <LanguageMenu />
+
+          <Link
+            to={onSettings ? '/' : '/settings'}
+            aria-label={t('common.settings')}
+            title={t('common.settings')}
+            aria-current={onSettings ? 'page' : undefined}
+            className={cn(
+              'grid h-9 w-9 place-items-center rounded-full border border-transparent transition-colors duration-200',
+              onSettings
+                ? 'border-gold/35 bg-gold/10 text-gold-bright'
+                : 'text-muted hover:border-line hover:bg-surface/70 hover:text-gold',
+            )}
+          >
+            <Settings size={16} strokeWidth={1.5} aria-hidden="true" />
+          </Link>
         </div>
       </div>
     </header>

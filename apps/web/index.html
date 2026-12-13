@@ -10,16 +10,22 @@
       content="mihrab — a quiet, local-first video search app. No feed. No noise."
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <title>mihrab — a niche for your attention</title>
     <script>
       (() => {
         try {
-          const stored = localStorage.getItem('mihrab-theme');
-          if (stored === 'light' || stored === 'dark') {
-            document.documentElement.dataset.theme = stored;
+          const theme = localStorage.getItem('mihrab-theme');
+          if (theme === 'light' || theme === 'dark') {
+            document.documentElement.dataset.theme = theme;
+          }
+          const language = localStorage.getItem('mihrab-language');
+          if (language === 'en' || language === 'tr') {
+            document.documentElement.lang = language;
           }
         } catch {
-          /* theme falls back to dark */
+          /* theme and language fall back to the defaults */
         }
       })();
     </script>

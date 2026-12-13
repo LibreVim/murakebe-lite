@@ -1,4 +1,6 @@
-import { StarMark } from '@/components/StarMark';
+import { useTranslation } from 'react-i18next';
+
+import { MihrabSpinner } from '@/components/MihrabSpinner';
 import { cn } from '@/lib/utils';
 
 interface StarLoaderProps {
@@ -7,12 +9,14 @@ interface StarLoaderProps {
   className?: string;
 }
 
-export function StarLoader({ label, size = 22, className }: StarLoaderProps) {
+export function StarLoader({ label, size = 28, className }: StarLoaderProps) {
+  const { t } = useTranslation();
+
   return (
     <div role="status" className={cn('flex flex-col items-center gap-4', className)}>
-      <StarMark size={size} className="animate-star-spin text-gold" />
+      <MihrabSpinner size={size} />
       {label ? <span className="eyebrow">{label}</span> : null}
-      <span className="sr-only">Loading</span>
+      <span className="sr-only">{t('common.loading')}</span>
     </div>
   );
 }

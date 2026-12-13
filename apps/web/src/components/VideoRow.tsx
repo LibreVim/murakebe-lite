@@ -1,5 +1,6 @@
 import type { SearchResult } from '@mihrab/shared';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
 import { StarMark } from '@/components/StarMark';
@@ -12,6 +13,7 @@ function Meta({ result }: { result: SearchResult }) {
 }
 
 export function VideoRow({ result }: { result: SearchResult }) {
+  const { t } = useTranslation();
   const [thumbFailed, setThumbFailed] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
 
@@ -38,7 +40,7 @@ export function VideoRow({ result }: { result: SearchResult }) {
 
         {result.live ? (
           <span className="absolute bottom-1.5 right-1.5 rounded-[3px] bg-danger px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.08em] text-white">
-            Live
+            {t('search.live')}
           </span>
         ) : result.durationText ? (
           <span className="absolute bottom-1.5 right-1.5 rounded-[3px] bg-black/80 px-1.5 py-0.5 text-[10px] font-medium tabular-nums leading-none text-[#f2ead9]">

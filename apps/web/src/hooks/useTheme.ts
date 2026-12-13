@@ -42,5 +42,5 @@ export function useTheme() {
     setTheme((value) => (value === 'dark' ? 'light' : 'dark'));
   }, []);
 
-  return { theme, toggle };
+  return { theme, setTheme, toggle };
 }

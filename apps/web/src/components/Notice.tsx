@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { Arch } from '@/components/Arch';
-import { StarMark } from '@/components/StarMark';
+import { MihrabMark } from '@/components/MihrabMark';
 import { cn } from '@/lib/utils';
 
 interface NoticeProps {
@@ -20,10 +19,7 @@ export function Notice({ eyebrow, title, message, action, className }: NoticePro
         className,
       )}
     >
-      <div className="relative mb-8 flex h-28 w-24 items-end justify-center">
-        <Arch className="absolute inset-0 text-gold/30" strokeWidth={1} />
-        <StarMark size={10} className="mb-4 text-gold/60" />
-      </div>
+      <MihrabMark size={76} className="mb-8 opacity-90" />
       {eyebrow ? <p className="eyebrow mb-3">{eyebrow}</p> : null}
       <h2 className="max-w-sm font-serif text-[26px] font-medium leading-tight text-fg sm:text-[30px]">
         {title}

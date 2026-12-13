@@ -1,6 +1,7 @@
 import type { StreamQuality } from '@mihrab/shared';
 import { Check, ChevronDown, Download } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { apiUrl } from '@/lib/native';
 import { cn } from '@/lib/utils';
@@ -13,6 +14,7 @@ interface DownloadButtonProps {
 }
 
 export function DownloadButton({ id, qualities }: DownloadButtonProps) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [preparing, setPreparing] = useState<number | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -66,14 +68,18 @@ export function DownloadButton({ id, qualities }: DownloadButtonProps) {
         className="flex items-center gap-2 rounded-l-full border border-r-0 border-gold/35 px-3.5 py-2 text-[12px] font-medium text-gold-bright transition-colors hover:bg-gold/10 hover:text-fg disabled:opacity-60 sm:px-4"
       >
         <Download size={14} strokeWidth={1.8} aria-hidden="true" />
-        <span>{preparing != null ? `Preparing ${preparing}p…` : 'Download'}</span>
+        <span>
+          {preparing != null
+            ? t('download.preparing', { height: preparing })
+            : t('download.download')}
+        </span>
         <span className="hidden text-[10.5px] text-gold/60 sm:inline">{best}p</span>
       </button>
 
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        aria-label="Choose download quality"
+        aria-label={t('download.chooseQuality')}
         aria-haspopup="menu"
         aria-expanded={open}
         className="grid w-8 place-items-center rounded-r-full border border-gold/35 text-gold-bright transition-colors hover:bg-gold/10 hover:text-fg"
@@ -89,11 +95,11 @@ export function DownloadButton({ id, qualities }: DownloadButtonProps) {
       {open ? (
         <div
           role="menu"
-          aria-label="Download quality"
+          aria-label={t('download.chooseQuality')}
           className="absolute right-0 top-full z-40 mt-2 w-40 overflow-hidden rounded-xl border border-line-strong bg-bg/95 py-1 shadow-[var(--shadow)] backdrop-blur"
         >
           <p className="px-3 py-1.5 text-[9px] font-medium uppercase tracking-[0.2em] text-faint">
-            Download MP4
+            {t('download.menuTitle')}
           </p>
           {heights.map((height, index) => (
             <button
@@ -106,7 +112,9 @@ export function DownloadButton({ id, qualities }: DownloadButtonProps) {
             >
               <span>{height}p</span>
               {index === 0 ? (
-                <span className="text-[9.5px] uppercase tracking-wide text-gold/65">Best</span>
+                <span className="text-[9.5px] uppercase tracking-wide text-gold/65">
+                  {t('download.best')}
+                </span>
               ) : preparing === height ? (
                 <Check size={13} strokeWidth={2.2} className="text-gold" aria-hidden="true" />
               ) : null}

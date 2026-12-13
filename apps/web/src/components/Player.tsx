@@ -6,7 +6,6 @@ import {
   Minimize,
   Pause,
   Play,
-  RotateCcw,
   SlidersHorizontal,
   Volume2,
   VolumeX,
@@ -20,10 +19,12 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useTranslation } from 'react-i18next';
 
+import { MihrabMark } from '@/components/MihrabMark';
 import { StarLoader } from '@/components/StarLoader';
-import { StarMark } from '@/components/StarMark';
 import { apiUrl } from '@/lib/native';
+import { useSettings } from '@/lib/settings';
 import { cn, formatClock, isEditableTarget } from '@/lib/utils';
 
 interface PlayerProps {
@@ -34,6 +35,9 @@ interface PlayerProps {
 const HIDE_DELAY_MS = 2600;
 
 export function Player({ video, stream }: PlayerProps) {
+  const { t } = useTranslation();
+  const settings = useSettings();
+
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const playerRef = useRef<MediaPlayerClass | null>(null);
@@ -55,8 +59,11 @@ export function Player({ video, stream }: PlayerProps) {
   const [controlsVisible, setControlsVisible] = useState(true);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [quality, setQuality] = useState<number | 'auto'>('auto');
+  const [quality, setQuality] = useState<number | 'auto'>(settings.defaultQuality);
   const [qualityMenuOpen, setQualityMenuOpen] = useState(false);
+
+  const defaultQualityRef = useRef(settings.defaultQuality);
+  defaultQualityRef.current = settings.defaultQuality;
 
   const progress = duration > 0 ? Math.min(1, current / duration) : 0;
   const bufferedRatio = duration > 0 ? Math.min(1, buffered / duration) : 0;
@@ -79,6 +86,12 @@ export function Player({ video, stream }: PlayerProps) {
       }, HIDE_DELAY_MS);
     }
   }, [clearHideTimer]);
+
+  // A new stream starts from the preferred quality, when that height exists.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: stream identity marks a new video
+  useEffect(() => {
+    setQuality(defaultQualityRef.current);
+  }, [stream]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: attempt forces a fresh player on reload
   useEffect(() => {
@@ -103,6 +116,27 @@ export function Player({ video, stream }: PlayerProps) {
     let cancelled = false;
     let player: MediaPlayerClass | null = null;
 
+    const applyPreferredQuality = (target: MediaPlayerClass) => {
+      const wanted = defaultQualityRef.current;
+      if (wanted === 'auto') return;
+
+      const available = (stream.qualities ?? [])
+        .filter((option) => option.height <= wanted)
+        .sort((a, b) => b.height - a.height);
+      const best = available[0];
+      if (!best) return;
+
+      target.updateSettings({
+        streaming: { abr: { autoSwitchBitrate: { video: false } } },
+      });
+      try {
+        target.setRepresentationForTypeById('video', `v${best.height}`, true);
+        setQuality(best.height);
+      } catch {
+        // The manifest may not be ready yet; adaptive playback continues.
+      }
+    };
+
     void import('dashjs')
       .then((module) => {
         if (cancelled) return;
@@ -123,6 +157,7 @@ export function Player({ video, stream }: PlayerProps) {
 
         player.on('streamInitialized', () => {
           setWaiting(false);
+          if (player) applyPreferredQuality(player);
         });
 
         player.on('error', (event: unknown) => {
@@ -135,7 +170,7 @@ export function Player({ video, stream }: PlayerProps) {
             'message' in event.error &&
             typeof event.error.message === 'string'
               ? event.error.message
-              : 'The video could not be played.';
+              : t('player.errorLoad');
           setError(message);
           setWaiting(false);
         });
@@ -144,7 +179,7 @@ export function Player({ video, stream }: PlayerProps) {
       })
       .catch(() => {
         if (!cancelled) {
-          setError('The video player could not be loaded.');
+          setError(t('player.errorPlayer'));
           setWaiting(false);
         }
       });
@@ -154,7 +189,7 @@ export function Player({ video, stream }: PlayerProps) {
       player?.reset();
       playerRef.current = null;
     };
-  }, [stream, attempt]);
+  }, [stream, attempt, t]);
 
   useEffect(() => {
     const element = videoRef.current;
@@ -207,7 +242,7 @@ export function Player({ video, stream }: PlayerProps) {
     };
     const onError = () => {
       if (stream.mode === 'progressive' && element.error) {
-        setError('This video could not be loaded.');
+        setError(t('player.errorMedia'));
         setWaiting(false);
       }
     };
@@ -239,7 +274,7 @@ export function Player({ video, stream }: PlayerProps) {
       element.removeEventListener('volumechange', onVolume);
       element.removeEventListener('error', onError);
     };
-  }, [clearHideTimer, revealControls, stream.mode]);
+  }, [clearHideTimer, revealControls, stream.mode, t]);
 
   useEffect(() => {
     const onChange = () => setFullscreen(Boolean(document.fullscreenElement));
@@ -272,12 +307,12 @@ export function Player({ video, stream }: PlayerProps) {
         element.currentTime = 0;
       }
       void element.play().catch(() => {
-        setError('Playback was blocked by the browser. Press play again.');
+        setError(t('player.errorBlocked'));
       });
     } else {
       element.pause();
     }
-  }, [duration]);
+  }, [duration, t]);
 
   const applyQuality = useCallback(
     (value: number | 'auto') => {
@@ -410,15 +445,17 @@ export function Player({ video, stream }: PlayerProps) {
   };
 
   const volumeLabel = useMemo(() => {
-    if (muted || volume === 0) return 'Unmute';
-    return 'Mute';
-  }, [muted, volume]);
+    if (muted || volume === 0) return t('player.unmute');
+    return t('player.mute');
+  }, [muted, volume, t]);
+
+  const playLabel = ended ? t('player.replay') : t('player.play');
 
   return (
     <div
       ref={containerRef}
       role="application"
-      aria-label="Video player"
+      aria-label={t('player.region')}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: the player captures keyboard shortcuts
       tabIndex={0}
       onKeyDown={onKeyDown}
@@ -453,7 +490,7 @@ export function Player({ video, stream }: PlayerProps) {
 
       {waiting && !error ? (
         <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-black/25">
-          <StarLoader size={26} />
+          <StarLoader size={34} />
         </div>
       ) : null}
 
@@ -461,28 +498,21 @@ export function Player({ video, stream }: PlayerProps) {
         <button
           type="button"
           onClick={togglePlay}
-          aria-label={ended ? 'Replay' : 'Play'}
-          className="absolute left-1/2 top-1/2 z-10 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-turquoise/90 text-[#04110f] shadow-[0_0_60px_rgb(58_166_160/0.35)] transition-all duration-200 hover:scale-105 hover:bg-turquoise sm:h-[72px] sm:w-[72px]"
+          aria-label={playLabel}
+          className="group/play absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-full transition-transform duration-200 hover:scale-105 focus-visible:scale-105"
         >
-          {ended ? (
-            <RotateCcw size={26} strokeWidth={1.8} aria-hidden="true" />
-          ) : (
-            <Play
-              size={26}
-              strokeWidth={1.8}
-              fill="currentColor"
-              className="ml-1"
-              aria-hidden="true"
-            />
-          )}
+          <MihrabMark
+            size={78}
+            className="drop-shadow-[0_12px_44px_rgb(0_0_0/0.65)] transition-[filter] duration-300 group-hover/play:drop-shadow-[0_0_36px_rgb(201_164_92/0.35)] sm:h-[86px] sm:w-[86px]"
+          />
         </button>
       ) : null}
 
       {error ? (
         <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-black/85 px-6 text-center">
-          <StarMark size={18} className="text-gold/60" />
+          <MihrabMark size={40} variant="compact" />
           <p className="font-serif text-[24px] leading-tight text-[#f2ead9]">
-            The screen went dark.
+            {t('player.errorTitle')}
           </p>
           <p className="max-w-md text-[12.5px] leading-relaxed text-white/55">{error}</p>
           <button
@@ -493,7 +523,7 @@ export function Player({ video, stream }: PlayerProps) {
             }}
             className="mt-2 rounded-full border border-gold/40 px-4 py-2 text-[12px] font-medium text-[#e0bf7a] transition-colors hover:bg-gold/10 hover:text-white"
           >
-            Reload player
+            {t('player.errorReload')}
           </button>
         </div>
       ) : null}
@@ -510,11 +540,14 @@ export function Player({ video, stream }: PlayerProps) {
           ref={seekBarRef}
           role="slider"
           tabIndex={0}
-          aria-label="Seek"
+          aria-label={t('player.seek')}
           aria-valuemin={0}
           aria-valuemax={Math.round(duration)}
           aria-valuenow={Math.round(current)}
-          aria-valuetext={`${formatClock(current)} of ${formatClock(duration)}`}
+          aria-valuetext={t('player.seekValue', {
+            current: formatClock(current),
+            total: formatClock(duration),
+          })}
           onPointerDown={onSeekPointerDown}
           onPointerMove={onSeekPointerMove}
           onPointerUp={endSeek}
@@ -559,7 +592,7 @@ export function Player({ video, stream }: PlayerProps) {
           <button
             type="button"
             onClick={togglePlay}
-            aria-label={playing ? 'Pause' : 'Play'}
+            aria-label={playing ? t('player.pause') : playLabel}
             className="grid h-8 w-8 place-items-center rounded-full text-white/85 transition-colors hover:bg-white/10 hover:text-white"
           >
             {playing ? (
@@ -597,7 +630,7 @@ export function Player({ video, stream }: PlayerProps) {
               max={1}
               step={0.05}
               value={muted ? 0 : volume}
-              aria-label="Volume"
+              aria-label={t('player.volume')}
               onChange={(event) => {
                 const element = videoRef.current;
                 if (!element) return;
@@ -616,23 +649,23 @@ export function Player({ video, stream }: PlayerProps) {
                     setQualityMenuOpen((value) => !value);
                     revealControls();
                   }}
-                  aria-label="Playback quality"
+                  aria-label={t('player.quality')}
                   aria-haspopup="menu"
                   aria-expanded={qualityMenuOpen}
                   className="flex h-8 items-center gap-1 rounded-full px-2 text-[11px] font-medium tabular-nums text-white/85 transition-colors hover:bg-white/10 hover:text-white"
                 >
                   <SlidersHorizontal size={14} strokeWidth={1.9} aria-hidden="true" />
-                  <span>{quality === 'auto' ? 'Auto' : `${quality}p`}</span>
+                  <span>{quality === 'auto' ? t('player.auto') : `${quality}p`}</span>
                 </button>
 
                 {qualityMenuOpen ? (
                   <div
                     role="menu"
-                    aria-label="Playback quality"
+                    aria-label={t('player.quality')}
                     className="absolute bottom-full right-0 z-40 mb-2 w-32 overflow-hidden rounded-xl border border-white/15 bg-black/95 py-1 shadow-[0_12px_40px_rgb(0_0_0/0.6)] backdrop-blur"
                   >
                     {[
-                      { label: 'Auto', value: 'auto' as const },
+                      { label: t('player.auto'), value: 'auto' as const },
                       ...qualities.map((option) => ({
                         label: `${option.height}p`,
                         value: option.height as number,
@@ -663,7 +696,7 @@ export function Player({ video, stream }: PlayerProps) {
             <button
               type="button"
               onClick={() => void toggleFullscreen()}
-              aria-label={fullscreen ? 'Exit full screen' : 'Full screen'}
+              aria-label={fullscreen ? t('player.exitFullscreen') : t('player.fullscreen')}
               className="grid h-8 w-8 place-items-center rounded-full text-white/85 transition-colors hover:bg-white/10 hover:text-white"
             >
               {fullscreen ? (

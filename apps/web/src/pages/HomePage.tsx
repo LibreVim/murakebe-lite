@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
 import { Arch } from '@/components/Arch';
@@ -6,21 +7,20 @@ import { GirihPattern } from '@/components/GirihPattern';
 import { SearchBar } from '@/components/SearchBar';
 import { SiteHeader } from '@/components/SiteHeader';
 import { StarMark } from '@/components/StarMark';
-import { useRecentSearches } from '@/hooks/useRecentSearches';
-
-const SUGGESTIONS = ['deep work', 'lectures', 'documentaries'];
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 
 export function HomePage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
-  const { recent, add } = useRecentSearches();
   const [canAutoFocus] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches,
   );
 
-  const chips = recent.length > 0 ? recent : SUGGESTIONS;
+  useDocumentTitle(t('app.title'));
+
+  const suggestions = [t('home.suggestion1'), t('home.suggestion2'), t('home.suggestion3')];
 
   const search = (query: string) => {
-    add(query);
     navigate(`/results?q=${encodeURIComponent(query)}`);
   };
 
@@ -51,20 +51,16 @@ export function HomePage() {
 
           <h1 className="wordmark relative z-10 mt-3 text-fg sm:mt-4">mihrab</h1>
 
-          <p className="tagline relative z-10 mt-5 text-center sm:mt-6">
-            A niche for your attention.
-          </p>
+          <p className="tagline relative z-10 mt-5 text-center sm:mt-6">{t('app.tagline')}</p>
 
           <div className="relative z-10 mt-10 w-full sm:mt-12">
             <SearchBar onSubmit={search} autoFocus={canAutoFocus} />
           </div>
 
           <div className="relative z-10 mt-7 flex w-full flex-col items-center gap-3">
-            <p className="eyebrow text-[9px] text-faint/80">
-              {recent.length > 0 ? 'Recent' : 'Try searching'}
-            </p>
+            <p className="eyebrow text-[9px] text-faint/80">{t('home.suggestionEyebrow')}</p>
             <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2.5 sm:gap-x-7">
-              {chips.map((chip) => (
+              {suggestions.map((chip) => (
                 <button
                   key={chip}
                   type="button"
@@ -84,11 +80,11 @@ export function HomePage() {
       </main>
 
       <footer className="relative z-10 flex items-center justify-center gap-3 pb-7 text-[9px] font-medium uppercase tracking-[0.26em] text-faint/85 sm:pb-9">
-        <span>Local-first</span>
+        <span>{t('home.footerLocal')}</span>
         <StarMark size={5} className="text-gold/50" />
-        <span>No feed</span>
+        <span>{t('home.footerFeed')}</span>
         <StarMark size={5} className="text-gold/50" />
-        <span>No noise</span>
+        <span>{t('home.footerNoise')}</span>
       </footer>
     </div>
   );

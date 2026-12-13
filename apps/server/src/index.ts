@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import cors from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
+import { type Language, LanguageSchema } from '@mihrab/shared';
 import Fastify from 'fastify';
 import { contentDisposition, normalizeDownloadHeight, prepareDownload } from './download.js';
 import {
@@ -25,6 +26,13 @@ import {
 const VERSION = '0.1.0';
 const HOST = process.env.HOST ?? '127.0.0.1';
 const PORT = Number(process.env.PORT ?? 8787);
+
+/** Unknown or missing languages fall back to English instead of failing. */
+function readLanguage(query: unknown): Language {
+  const value = (query as { lang?: unknown } | null | undefined)?.lang;
+  const parsed = LanguageSchema.safeParse(value);
+  return parsed.success ? parsed.data : 'en';
+}
 
 const app = Fastify({
   logger: {
@@ -51,9 +59,10 @@ app.get('/api/search', async (request, reply) => {
   }
 
   const q = query.trim().slice(0, 200);
+  const lang = readLanguage(request.query);
 
   try {
-    return await searchVideos(q);
+    return await searchVideos(q, lang);
   } catch (error) {
     request.log.error({ err: error }, 'search failed');
     return reply.code(502).send({
@@ -70,9 +79,10 @@ app.get('/api/channels', async (request, reply) => {
   }
 
   const q = query.trim().slice(0, 200);
+  const lang = readLanguage(request.query);
 
   try {
-    return await searchChannels(q);
+    return await searchChannels(q, lang);
   } catch (error) {
     request.log.error({ err: error }, 'channel search failed');
     return reply.code(502).send({
@@ -88,8 +98,10 @@ app.get('/api/channel/:id', async (request, reply) => {
     return reply.code(400).send({ error: 'invalid_request', message: 'Invalid channel id' });
   }
 
+  const lang = readLanguage(request.query);
+
   try {
-    const channel = await getChannel(id);
+    const channel = await getChannel(id, lang);
     if (!channel) {
       return reply.code(404).send({ error: 'not_found', message: 'This channel is not available' });
     }
@@ -109,8 +121,10 @@ app.get('/api/video/:id', async (request, reply) => {
     return reply.code(400).send({ error: 'invalid_request', message: 'Invalid video id' });
   }
 
+  const lang = readLanguage(request.query);
+
   try {
-    const video = await getVideo(id);
+    const video = await getVideo(id, lang);
     if (!video) {
       return reply.code(404).send({ error: 'not_found', message: 'This video is not available' });
     }

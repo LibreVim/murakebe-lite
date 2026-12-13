@@ -21,6 +21,12 @@
   --turquoise: #3aa6a0;
   --danger: #d4715f;
   --shadow: 0 24px 80px rgb(0 0 0 / 0.55);
+
+  /* Brand mark palette — shared by the SVG emblem and the launcher icons. */
+  --mark-petal: #f3ead6;
+  --mark-navy: #1b2a3a;
+  --mark-gold: var(--gold);
+  --mark-play: var(--turquoise);
 }
 
 [data-theme="light"] {
@@ -44,6 +50,11 @@
   --turquoise: #1f7c77;
   --danger: #a94736;
   --shadow: 0 24px 70px rgb(60 48 24 / 0.16);
+
+  --mark-petal: #fffaf0;
+  --mark-navy: #1b2a3a;
+  --mark-gold: var(--gold);
+  --mark-play: var(--turquoise);
 }
 
 @theme inline {
@@ -299,10 +310,21 @@
   }
 }
 
+@keyframes mark-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .animate-rise {
   animation: rise 420ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
 }
 
 .animate-star-spin {
   animation: star-spin 2.4s linear infinite;
+}
+
+.animate-mark-spin {
+  transform-origin: 48px 48px;
+  animation: mark-spin 6.5s linear infinite;
 }

@@ -1,18 +1,20 @@
 import { Moon, Sun } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@/hooks/useTheme';
 import { cn } from '@/lib/utils';
 
 export function ThemeToggle({ className }: { className?: string }) {
+  const { t } = useTranslation();
   const { theme, toggle } = useTheme();
-  const next = theme === 'dark' ? 'light' : 'dark';
+  const label = theme === 'dark' ? t('theme.toLight') : t('theme.toDark');
 
   return (
     <button
       type="button"
       onClick={toggle}
-      aria-label={`Switch to ${next} theme`}
-      title={`Switch to ${next} theme`}
+      aria-label={label}
+      title={label}
       className={cn(
         'group relative grid h-9 w-9 place-items-center rounded-full border border-transparent text-muted transition-colors duration-200 hover:border-line hover:bg-surface/70 hover:text-gold',
         className,

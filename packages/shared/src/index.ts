@@ -1,5 +1,15 @@
 import { z } from 'zod';
 
+/**
+ * Languages the server can ask YouTube for metadata in. Keep this list in sync
+ * with the web locale registry (`apps/web/src/i18n/registry.ts`).
+ */
+export const LANGUAGE_CODES = ['en', 'tr'] as const;
+
+export const LanguageSchema = z.enum(LANGUAGE_CODES);
+
+export type Language = z.infer<typeof LanguageSchema>;
+
 export const ChannelSchema = z.object({
   id: z.string().nullable(),
   name: z.string(),

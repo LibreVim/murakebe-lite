@@ -14,6 +14,7 @@ import {
 } from '@mihrab/shared';
 import type { ZodType } from 'zod';
 
+import { apiLanguage } from '@/lib/language';
 import { apiUrl } from '@/lib/native';
 
 export class ApiError extends Error {
@@ -28,8 +29,20 @@ export class ApiError extends Error {
   }
 }
 
+/** Every data request carries the interface language so YouTube text matches the UI. */
+function withLanguage(path: string): string {
+  const separator = path.includes('?') ? '&' : '?';
+  return `${path}${separator}lang=${encodeURIComponent(apiLanguage())}`;
+}
+
 async function request<T>(path: string, schema: ZodType<T>): Promise<T> {
-  const response = await fetch(apiUrl(path), { headers: { Accept: 'application/json' } });
+  let response: Response;
+  try {
+    response = await fetch(apiUrl(withLanguage(path)), { headers: { Accept: 'application/json' } });
+  } catch {
+    throw new ApiError('network', 0, 'network');
+  }
+
   const body = await response.text();
 
   let data: unknown = null;
@@ -37,14 +50,14 @@ async function request<T>(path: string, schema: ZodType<T>): Promise<T> {
     try {
       data = JSON.parse(body);
     } catch {
-      throw new ApiError('The server returned an unexpected response.', response.status);
+      throw new ApiError('bad_response', response.status, 'bad_response');
     }
   }
 
   if (!response.ok) {
     const payload = (data ?? {}) as { message?: unknown; error?: unknown };
     throw new ApiError(
-      typeof payload.message === 'string' ? payload.message : `Request failed (${response.status})`,
+      typeof payload.message === 'string' ? payload.message : 'request_failed',
       response.status,
       typeof payload.error === 'string' ? payload.error : null,
     );

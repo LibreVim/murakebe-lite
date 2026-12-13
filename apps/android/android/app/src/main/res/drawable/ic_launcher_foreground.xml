@@ -4,15 +4,32 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Eight-pointed star: square + rotated square -->
-    <path
-        android:fillColor="#C9A45C"
-        android:pathData="M54,26 L81,54 L54,82 L27,54 Z" />
-    <path
-        android:fillColor="#C9A45C"
-        android:pathData="M35,35 L73,35 L73,73 L35,73 Z" />
-    <!-- Single-line mihrab arch -->
-    <path
-        android:fillColor="#0B0F14"
-        android:pathData="M54,44 C48,44 44,49 44,56 L44,68 L64,68 L64,56 C64,49 60,44 54,44 Z" />
+    <group
+        android:scaleX="1.25"
+        android:scaleY="1.25"
+        android:translateX="19.625"
+        android:translateY="19.625">
+        <!-- Crescent, opening to the right -->
+        <path
+            android:fillColor="#C9A45C"
+            android:pathData="M32,14 A19.5,19.5 0 1 0 35,51 A14.5,14.5 0 1 1 32,14 Z" />
+        <!-- Mihrab arch -->
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#C9A45C"
+            android:strokeWidth="2.1"
+            android:strokeLineCap="square"
+            android:pathData="M23.5,45 L23.5,34 C23.5,26 27.5,18 32,12.5 C36.5,18 40.5,26 40.5,34 L40.5,54" />
+        <!-- Eight-pointed finial -->
+        <path
+            android:fillColor="#C9A45C"
+            android:pathData="M32,4 L32.9,6.9 L35.8,7.8 L32.9,8.7 L32,11.6 L31.1,8.7 L28.2,7.8 L31.1,6.9 Z" />
+        <!-- Play mark -->
+        <path
+            android:fillColor="#3AA6A0"
+            android:strokeColor="#3AA6A0"
+            android:strokeWidth="3"
+            android:strokeLineJoin="round"
+            android:pathData="M28.5,25.5 L37.5,32 L28.5,38.5 Z" />
+    </group>
 </vector>

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import { DownloadButton } from '@/components/DownloadButton';
@@ -13,10 +14,12 @@ import { StarLoader } from '@/components/StarLoader';
 import { StarMark } from '@/components/StarMark';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { ApiError, api, shouldRetry } from '@/lib/api';
+import { translateError } from '@/lib/errors';
 import { isNative } from '@/lib/native';
-import { cn, errorMessage } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 
 export function WatchPage() {
+  const { t } = useTranslation();
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const [descriptionOpen, setDescriptionOpen] = useState(false);
@@ -59,18 +62,23 @@ export function WatchPage() {
     <div className="relative flex min-h-svh flex-col">
       <GirihPattern />
       <SiteHeader back>
-        <SearchBar onSubmit={runSearch} compact className="max-w-[520px]" placeholder="Search" />
+        <SearchBar
+          onSubmit={runSearch}
+          compact
+          className="max-w-[520px]"
+          placeholder={t('watch.placeholder')}
+        />
       </SiteHeader>
 
       <main className="relative mx-auto w-full max-w-[1080px] flex-1 px-3 pb-6 pt-5 sm:px-6 sm:pt-8">
         {notFound ? (
           <Notice
-            eyebrow="Unavailable"
-            title="This video is no longer here."
-            message="It may be private, removed, or blocked in your region."
+            eyebrow={t('watch.unavailableEyebrow')}
+            title={t('watch.goneTitle')}
+            message={t('watch.goneMessage')}
             action={
               <button type="button" className="btn-gold" onClick={() => navigate('/')}>
-                Back to the niche
+                {t('common.backToNiche')}
               </button>
             }
           />
@@ -91,14 +99,14 @@ export function WatchPage() {
                 <div className="relative flex aspect-video w-full flex-col items-center justify-center gap-4 rounded-[14px] border border-gold/25 bg-black px-6 text-center">
                   <StarMark size={16} className="text-gold/60" />
                   <p className="max-w-sm text-[13px] leading-relaxed text-white/60">
-                    {errorMessage(streamQuery.error)}
+                    {translateError(t, streamQuery.error)}
                   </p>
                   <button
                     type="button"
                     onClick={() => void streamQuery.refetch()}
                     className="rounded-full border border-gold/40 px-4 py-2 text-[12px] font-medium text-gold-bright transition-colors hover:bg-gold/10 hover:text-fg"
                   >
-                    Try again
+                    {t('common.tryAgain')}
                   </button>
                 </div>
               ) : (
@@ -112,8 +120,8 @@ export function WatchPage() {
                   ) : null}
                   <div className="absolute inset-0 bg-black/45" />
                   <StarLoader
-                    label="Preparing the screen"
-                    size={26}
+                    label={t('watch.preparing')}
+                    size={34}
                     className="absolute inset-0 m-auto h-fit"
                   />
                 </div>
@@ -193,7 +201,7 @@ export function WatchPage() {
                         className="flex w-full items-center gap-2 py-3.5 text-left"
                       >
                         <StarMark size={5} className="text-gold/60" />
-                        <span className="eyebrow">Description</span>
+                        <span className="eyebrow">{t('watch.description')}</span>
                         <ChevronDown
                           size={15}
                           strokeWidth={1.6}
@@ -219,12 +227,12 @@ export function WatchPage() {
                 </>
               ) : videoQuery.isError ? (
                 <Notice
-                  eyebrow="Unavailable"
-                  title="Could not load this video."
-                  message={errorMessage(videoQuery.error)}
+                  eyebrow={t('watch.unavailableEyebrow')}
+                  title={t('watch.loadErrorTitle')}
+                  message={translateError(t, videoQuery.error)}
                   action={
                     <button type="button" className="btn-gold" onClick={() => videoQuery.refetch()}>
-                      Try again
+                      {t('common.tryAgain')}
                     </button>
                   }
                 />
@@ -233,7 +241,7 @@ export function WatchPage() {
                   className="mt-7 space-y-3"
                   role="status"
                   aria-busy="true"
-                  aria-label="Loading video details"
+                  aria-label={t('watch.loadingDetails')}
                 >
                   <div className="skeleton h-6 w-3/4 rounded-sm" />
                   <div className="skeleton h-4 w-40 rounded-sm" />
@@ -244,7 +252,7 @@ export function WatchPage() {
             <div className="flex flex-col items-center gap-3 pb-10 pt-20 opacity-80 sm:pt-28">
               <StarMark size={6} className="text-gold/35" />
               <p className="text-[9px] font-medium uppercase tracking-[0.28em] text-faint/70">
-                End of page
+                {t('watch.endOfPage')}
               </p>
             </div>
           </>

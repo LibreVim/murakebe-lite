@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { ChannelRowSkeleton } from '@/components/ChannelRow';
@@ -11,11 +12,12 @@ import { StarMark } from '@/components/StarMark';
 import { VideoRow } from '@/components/VideoRow';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { api, shouldRetry } from '@/lib/api';
-import { errorMessage } from '@/lib/utils';
+import { translateError } from '@/lib/errors';
 
 const SKELETON_KEYS = ['one', 'two', 'three', 'four', 'five'];
 
 export function ChannelPage() {
+  const { t } = useTranslation();
   const { id = '' } = useParams();
   const navigate = useNavigate();
 
@@ -43,23 +45,28 @@ export function ChannelPage() {
     <div className="relative flex min-h-svh flex-col">
       <GirihPattern />
       <SiteHeader back>
-        <SearchBar onSubmit={runSearch} compact className="max-w-[520px]" placeholder="Search" />
+        <SearchBar
+          onSubmit={runSearch}
+          compact
+          className="max-w-[520px]"
+          placeholder={t('common.search')}
+        />
       </SiteHeader>
 
       <main className="relative mx-auto w-full max-w-4xl flex-1 px-4 pb-10 sm:px-6">
         {channelQuery.isError ? (
           <Notice
-            eyebrow="Unavailable"
-            title="This channel could not be opened."
-            message={errorMessage(channelQuery.error)}
+            eyebrow={t('channel.unavailableEyebrow')}
+            title={t('channel.unavailableTitle')}
+            message={translateError(t, channelQuery.error)}
             action={
               <button type="button" className="btn-gold" onClick={() => channelQuery.refetch()}>
-                Try again
+                {t('common.tryAgain')}
               </button>
             }
           />
         ) : channelQuery.isPending ? (
-          <div role="status" aria-busy="true" aria-label="Loading channel" className="pt-8">
+          <div role="status" aria-busy="true" aria-label={t('channel.loading')} className="pt-8">
             <div className="flex items-center gap-4">
               <div className="skeleton h-20 w-20 rounded-full" />
               <div className="space-y-2">
@@ -96,7 +103,7 @@ export function ChannelPage() {
                 </div>
 
                 <div className="min-w-0">
-                  <p className="eyebrow">Channel</p>
+                  <p className="eyebrow">{t('channel.eyebrow')}</p>
                   <h1 className="mt-1.5 font-serif text-[25px] leading-tight tracking-[-0.01em] text-fg sm:text-[30px]">
                     {channel.name}
                   </h1>
@@ -116,9 +123,9 @@ export function ChannelPage() {
             </header>
 
             <div className="flex items-baseline justify-between pb-4 pt-9">
-              <p className="eyebrow">Videos</p>
+              <p className="eyebrow">{t('channel.videos')}</p>
               <p className="text-[11px] tabular-nums tracking-wide text-faint">
-                {channel.videos.length} {channel.videos.length === 1 ? 'video' : 'videos'}
+                {t('channel.videoCount', { count: channel.videos.length })}
               </p>
             </div>
 
@@ -131,12 +138,12 @@ export function ChannelPage() {
 
             {channel.videos.length === 0 ? (
               <Notice
-                eyebrow="Nothing here"
-                title="No videos are listed on this channel."
-                message="The channel may be empty, or its videos may be hidden from search."
+                eyebrow={t('channel.emptyEyebrow')}
+                title={t('channel.emptyTitle')}
+                message={t('channel.emptyMessage')}
                 action={
                   <button type="button" className="btn-gold" onClick={() => navigate('/')}>
-                    Back to the niche
+                    {t('common.backToNiche')}
                   </button>
                 }
               />
@@ -149,7 +156,7 @@ export function ChannelPage() {
                 </div>
                 <div className="flex items-center justify-center gap-3 py-12 text-[9px] font-medium uppercase tracking-[0.26em] text-faint/75">
                   <StarMark size={4} className="text-gold/45" />
-                  <span>End of videos</span>
+                  <span>{t('channel.endOfVideos')}</span>
                   <StarMark size={4} className="text-gold/45" />
                 </div>
               </>

@@ -1,5 +1,6 @@
 import { Search, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { cn, isEditableTarget } from '@/lib/utils';
 
@@ -25,9 +26,11 @@ export function SearchBar({
   compact = false,
   showShortcut = true,
   className,
-  placeholder = 'Search',
+  placeholder,
 }: SearchBarProps) {
+  const { t } = useTranslation();
   const [value, setValue] = useState(controlledValue ?? '');
+  const label = placeholder ?? t('common.search');
   const inputRef = useRef<HTMLInputElement>(null);
   const inputId = useId();
 
@@ -100,7 +103,7 @@ export function SearchBar({
         aria-hidden="true"
       />
       <label htmlFor={inputId} className="sr-only">
-        Search
+        {label}
       </label>
       <input
         ref={inputRef}
@@ -112,7 +115,7 @@ export function SearchBar({
         autoCorrect="off"
         autoCapitalize="off"
         spellCheck={false}
-        placeholder={placeholder}
+        placeholder={label}
         value={value}
         onChange={(event) => setValue(event.target.value)}
         onKeyDown={(event) => {
@@ -135,7 +138,7 @@ export function SearchBar({
             setValue('');
             inputRef.current?.focus();
           }}
-          aria-label="Clear search"
+          aria-label={t('common.clearSearch')}
           className={cn(
             'grid shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-surface-2 hover:text-fg',
             compact ? 'h-6 w-6' : 'h-8 w-8',

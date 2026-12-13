@@ -1,6 +1,7 @@
 import type { ChannelSummary, SearchResult } from '@mihrab/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { ChannelRow, ChannelRowSkeleton } from '@/components/ChannelRow';
@@ -11,17 +12,13 @@ import { SiteHeader } from '@/components/SiteHeader';
 import { StarMark } from '@/components/StarMark';
 import { VideoRow, VideoRowSkeleton } from '@/components/VideoRow';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
-import { useRecentSearches } from '@/hooks/useRecentSearches';
 import { api, shouldRetry } from '@/lib/api';
+import { translateError } from '@/lib/errors';
 import { cn } from '@/lib/utils';
 
 const SKELETON_KEYS = ['one', 'two', 'three', 'four', 'five'];
-const MODES = [
-  { value: 'videos', label: 'Videos' },
-  { value: 'channels', label: 'Channels' },
-] as const;
 
-type Mode = (typeof MODES)[number]['value'];
+type Mode = 'videos' | 'channels';
 
 interface SearchPayload {
   videos: SearchResult[];
@@ -29,9 +26,9 @@ interface SearchPayload {
 }
 
 export function ResultsPage() {
+  const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
-  const { add } = useRecentSearches();
 
   const query = (params.get('q') ?? '').trim();
   const mode: Mode = params.get('type') === 'channels' ? 'channels' : 'videos';
@@ -62,7 +59,6 @@ export function ResultsPage() {
   }
 
   const runSearch = (next: string) => {
-    add(next);
     setParams(mode === 'channels' ? { q: next, type: 'channels' } : { q: next });
   };
 
@@ -70,10 +66,16 @@ export function ResultsPage() {
     setParams(next === 'channels' ? { q: query, type: 'channels' } : { q: query });
   };
 
+  const modes: Array<{ value: Mode; label: string }> = [
+    { value: 'videos', label: t('search.videos') },
+    { value: 'channels', label: t('search.channels') },
+  ];
+
   const videos = search.data?.videos ?? [];
   const channels = search.data?.channels ?? [];
   const count = mode === 'channels' ? channels.length : videos.length;
-  const noun = mode === 'channels' ? 'channel' : 'result';
+  const countLabel =
+    mode === 'channels' ? t('search.channelCount', { count }) : t('search.resultCount', { count });
 
   return (
     <div className="relative flex min-h-svh flex-col">
@@ -84,20 +86,22 @@ export function ResultsPage() {
           onSubmit={runSearch}
           compact
           className="max-w-[560px]"
-          placeholder={mode === 'channels' ? 'Search channels' : 'Search'}
+          placeholder={
+            mode === 'channels' ? t('search.placeholderChannels') : t('search.placeholder')
+          }
         />
       </SiteHeader>
 
       <main className="relative mx-auto w-full max-w-4xl flex-1 px-4 pb-10 sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-3 pb-4 pt-7 sm:pt-9">
           <div>
-            <p className="eyebrow">Results</p>
+            <p className="eyebrow">{t('search.eyebrow')}</p>
             <div
               role="tablist"
-              aria-label="Result type"
+              aria-label={t('search.typeLabel')}
               className="mt-2.5 inline-flex rounded-full border border-line bg-surface/55 p-0.5"
             >
-              {MODES.map((item) => (
+              {modes.map((item) => (
                 <button
                   key={item.value}
                   type="button"
@@ -115,9 +119,7 @@ export function ResultsPage() {
             </div>
           </div>
           {search.data ? (
-            <p className="pb-1 text-[11px] tabular-nums tracking-wide text-faint">
-              {count} {count === 1 ? noun : `${noun}s`}
-            </p>
+            <p className="pb-1 text-[11px] tabular-nums tracking-wide text-faint">{countLabel}</p>
           ) : null}
         </div>
 
@@ -129,7 +131,7 @@ export function ResultsPage() {
         </div>
 
         {search.isPending ? (
-          <div role="status" aria-busy="true" aria-label="Searching">
+          <div role="status" aria-busy="true" aria-label={t('search.searching')}>
             <div className="divide-y divide-line">
               {SKELETON_KEYS.map((key) =>
                 mode === 'channels' ? (
@@ -142,31 +144,23 @@ export function ResultsPage() {
           </div>
         ) : search.isError ? (
           <Notice
-            eyebrow="Search unavailable"
-            title="The niche is quiet right now."
-            message={
-              search.error instanceof Error
-                ? search.error.message
-                : 'Could not reach YouTube. Try again in a moment.'
-            }
+            eyebrow={t('search.unavailableEyebrow')}
+            title={t('search.unavailableTitle')}
+            message={translateError(t, search.error)}
             action={
               <button type="button" className="btn-gold" onClick={() => search.refetch()}>
-                Try again
+                {t('common.tryAgain')}
               </button>
             }
           />
         ) : count === 0 ? (
           <Notice
-            eyebrow="No results"
-            title={`Nothing found for “${query}”.`}
-            message={
-              mode === 'channels'
-                ? 'Try the channel handle, a different spelling, or switch back to video results.'
-                : 'Try a broader phrase, a different spelling, or one of the suggestions on the home screen.'
-            }
+            eyebrow={t('search.emptyEyebrow')}
+            title={t('search.emptyTitle', { query })}
+            message={mode === 'channels' ? t('search.emptyChannels') : t('search.emptyVideos')}
             action={
               <button type="button" className="btn-gold" onClick={() => navigate('/')}>
-                Start over
+                {t('common.startOver')}
               </button>
             }
           />
@@ -179,7 +173,7 @@ export function ResultsPage() {
             </div>
             <div className="flex items-center justify-center gap-3 py-12 text-[9px] font-medium uppercase tracking-[0.26em] text-faint/75">
               <StarMark size={4} className="text-gold/45" />
-              <span>End of results</span>
+              <span>{t('search.endOfResults')}</span>
               <StarMark size={4} className="text-gold/45" />
             </div>
           </>

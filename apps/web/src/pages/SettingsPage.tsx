@@ -1,0 +1,162 @@
+import { Moon, Sun } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { GirihPattern } from '@/components/GirihPattern';
+import { MihrabMark } from '@/components/MihrabMark';
+import { SiteHeader } from '@/components/SiteHeader';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { useTheme } from '@/hooks/useTheme';
+import { LOCALES } from '@/i18n/registry';
+import { useLanguage } from '@/i18n/useLanguage';
+import { type DefaultQuality, QUALITY_OPTIONS, updateSettings, useSettings } from '@/lib/settings';
+import { cn } from '@/lib/utils';
+
+function Pill({
+  active,
+  children,
+  onClick,
+}: {
+  active: boolean;
+  children: ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11.5px] font-medium transition-colors duration-200',
+        active ? 'bg-gold/90 text-[#0b0f14]' : 'text-muted hover:text-fg',
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Row({
+  label,
+  description,
+  children,
+}: {
+  label: string;
+  description?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+      <div className="min-w-0">
+        <p className="text-[13.5px] font-medium text-fg">{label}</p>
+        {description ? (
+          <p className="mt-1 max-w-md text-[12px] leading-relaxed text-muted">{description}</p>
+        ) : null}
+      </div>
+      <div className="shrink-0">{children}</div>
+    </div>
+  );
+}
+
+export function SettingsPage() {
+  const { t } = useTranslation();
+  const { language, languages, setLanguage } = useLanguage();
+  const { theme, setTheme } = useTheme();
+  const settings = useSettings();
+
+  useDocumentTitle(`${t('settings.title')} — mihrab`);
+
+  const setQuality = (quality: DefaultQuality) => updateSettings({ defaultQuality: quality });
+
+  return (
+    <div className="relative flex min-h-svh flex-col">
+      <GirihPattern />
+      <SiteHeader back />
+
+      <main className="relative mx-auto w-full max-w-2xl flex-1 px-5 pb-16 pt-8 sm:px-6 sm:pt-12">
+        <p className="eyebrow">{t('settings.eyebrow')}</p>
+        <h1 className="mt-2 font-serif text-[34px] leading-none tracking-[-0.02em] text-fg sm:text-[40px]">
+          {t('settings.title')}
+        </h1>
+        <p className="mt-4 max-w-md text-[13px] leading-relaxed text-muted">
+          {t('settings.intro')}
+        </p>
+
+        <div className="mt-10">
+          <section className="border-t border-line py-5">
+            <p className="eyebrow mb-3">{t('settings.languageSection')}</p>
+            <Row label={t('language.rowLabel')} description={t('language.description')}>
+              <div className="flex rounded-full border border-line bg-surface/55 p-0.5">
+                {languages.map((code) => (
+                  <Pill key={code} active={code === language} onClick={() => setLanguage(code)}>
+                    {LOCALES[code].endonym}
+                  </Pill>
+                ))}
+              </div>
+            </Row>
+          </section>
+
+          <section className="border-t border-line py-5">
+            <p className="eyebrow mb-3">{t('settings.appearanceSection')}</p>
+            <Row
+              label={t('settings.appearanceRow')}
+              description={t('settings.appearanceDescription')}
+            >
+              <div className="flex rounded-full border border-line bg-surface/55 p-0.5">
+                <Pill active={theme === 'dark'} onClick={() => setTheme('dark')}>
+                  <Moon size={13} strokeWidth={1.7} aria-hidden="true" />
+                  {t('theme.dark')}
+                </Pill>
+                <Pill active={theme === 'light'} onClick={() => setTheme('light')}>
+                  <Sun size={13} strokeWidth={1.7} aria-hidden="true" />
+                  {t('theme.light')}
+                </Pill>
+              </div>
+            </Row>
+          </section>
+
+          <section className="border-t border-line py-5">
+            <p className="eyebrow mb-3">{t('settings.playbackSection')}</p>
+            <Row
+              label={t('settings.defaultQuality')}
+              description={t('settings.defaultQualityDescription')}
+            >
+              <div className="flex flex-wrap gap-1 rounded-full border border-line bg-surface/55 p-0.5">
+                {QUALITY_OPTIONS.map((option) => (
+                  <Pill
+                    key={option}
+                    active={settings.defaultQuality === option}
+                    onClick={() => setQuality(option)}
+                  >
+                    {option === 'auto' ? t('settings.qualityAuto') : `${option}p`}
+                  </Pill>
+                ))}
+              </div>
+            </Row>
+          </section>
+
+          <section className="border-t border-line py-5">
+            <p className="eyebrow mb-3">{t('settings.aboutSection')}</p>
+            <dl className="space-y-3 pt-1 text-[12.5px]">
+              <div className="flex items-baseline justify-between gap-6">
+                <dt className="text-muted">{t('settings.version')}</dt>
+                <dd className="tabular-nums text-fg">{__APP_VERSION__}</dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-6">
+                <dt className="text-muted">{t('settings.license')}</dt>
+                <dd className="text-fg">GPL-3.0</dd>
+              </div>
+            </dl>
+            <p className="mt-5 max-w-md text-[12px] leading-relaxed text-muted/85">
+              {t('settings.localOnly')}
+            </p>
+          </section>
+
+          <div className="border-t border-line pt-10">
+            <MihrabMark size={64} className="mx-auto opacity-70" />
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}

@@ -2,6 +2,7 @@ import type {
   ChannelPage,
   ChannelSearchResponse,
   ChannelSummary,
+  Language,
   SearchResponse,
   SearchResult,
   Video,
@@ -9,13 +10,24 @@ import type {
 import { formatDuration } from '@mihrab/shared';
 import { Innertube } from 'youtubei.js';
 
-let client: Promise<Innertube> | null = null;
+/**
+ * One InnerTube session per language. The session's `hl` decides the language
+ * of YouTube's own strings ("views", "2 days ago"), which would otherwise leak
+ * English into a Turkish interface.
+ */
+const clients = new Map<Language, Promise<Innertube>>();
 
-function getClient(): Promise<Innertube> {
-  client ??= Innertube.create({
-    retrieve_player: false,
-    generate_session_locally: true,
-  });
+function getClient(lang: Language): Promise<Innertube> {
+  let client = clients.get(lang);
+  if (!client) {
+    client = Innertube.create({
+      lang,
+      location: lang === 'tr' ? 'TR' : 'US',
+      retrieve_player: false,
+      generate_session_locally: true,
+    });
+    clients.set(lang, client);
+  }
   return client;
 }
 
@@ -101,8 +113,8 @@ export function isVideoId(value: string): boolean {
   return VIDEO_ID.test(value);
 }
 
-export async function searchVideos(query: string): Promise<SearchResponse> {
-  const yt = await getClient();
+export async function searchVideos(query: string, lang: Language = 'en'): Promise<SearchResponse> {
+  const yt = await getClient(lang);
   const search = await yt.search(query, { type: 'video' });
 
   const seen = new Set<string>();
@@ -120,16 +132,41 @@ export async function searchVideos(query: string): Promise<SearchResponse> {
   return { query, results };
 }
 
-const compactNumber = new Intl.NumberFormat('en-US', {
-  notation: 'compact',
-  maximumFractionDigits: 1,
-});
+const compactNumber = new Map<Language, Intl.NumberFormat>([
+  ['en', new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })],
+  ['tr', new Intl.NumberFormat('tr-TR', { notation: 'compact', maximumFractionDigits: 1 })],
+]);
 
-const relativeTime = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+const relativeTime = new Map<Language, Intl.RelativeTimeFormat>([
+  ['en', new Intl.RelativeTimeFormat('en', { numeric: 'auto' })],
+  ['tr', new Intl.RelativeTimeFormat('tr', { numeric: 'auto' })],
+]);
 
-function timeAgo(isoDate: string): string | null {
+const VIEWS_NOUN: Record<Language, string> = { en: 'views', tr: 'görüntülenme' };
+
+/** YouTube's own metadata labels, in the languages we request. */
+const LABELS: Record<Language, { subscriber: RegExp; video: RegExp; view: RegExp; date: RegExp }> =
+  {
+    en: {
+      subscriber: /subscriber/i,
+      video: /video/i,
+      view: /view/i,
+      date: /ago|streamed|premiere/i,
+    },
+    tr: {
+      subscriber: /abone/i,
+      video: /video/i,
+      view: /görüntülenme|izlenme/i,
+      date: /önce|yayınlandı|canlı/i,
+    },
+  };
+
+function timeAgo(isoDate: string, lang: Language): string | null {
   const timestamp = Date.parse(isoDate);
   if (Number.isNaN(timestamp)) return null;
+
+  const formatter = relativeTime.get(lang) ?? relativeTime.get('en');
+  if (!formatter) return null;
 
   const seconds = Math.round((timestamp - Date.now()) / 1000);
   const units: Array<[Intl.RelativeTimeFormatUnit, number]> = [
@@ -143,15 +180,15 @@ function timeAgo(isoDate: string): string | null {
 
   for (const [unit, size] of units) {
     if (Math.abs(seconds) >= size) {
-      return relativeTime.format(Math.round(seconds / size), unit);
+      return formatter.format(Math.round(seconds / size), unit);
     }
   }
 
-  return 'just now';
+  return lang === 'tr' ? 'az önce' : 'just now';
 }
 
-export async function getVideo(id: string): Promise<Video | null> {
-  const yt = await getClient();
+export async function getVideo(id: string, lang: Language = 'en'): Promise<Video | null> {
+  const yt = await getClient(lang);
 
   let info: Awaited<ReturnType<Innertube['getInfo']>>;
   try {
@@ -171,7 +208,7 @@ export async function getVideo(id: string): Promise<Video | null> {
   const views =
     text(info.primary_info?.view_count?.view_count) ??
     (typeof basic.view_count === 'number'
-      ? `${compactNumber.format(basic.view_count)} views`
+      ? `${(compactNumber.get(lang) ?? compactNumber.get('en'))?.format(basic.view_count)} ${VIEWS_NOUN[lang]}`
       : null);
 
   return {
@@ -189,7 +226,7 @@ export async function getVideo(id: string): Promise<Video | null> {
     viewsText: views,
     publishedText:
       text(info.primary_info?.relative_date) ??
-      (basic.publish_date ? timeAgo(basic.publish_date) : null),
+      (basic.publish_date ? timeAgo(basic.publish_date, lang) : null),
     live: Boolean(basic.is_live),
   };
 }
@@ -241,7 +278,7 @@ function metaRows(node: LockupNode): string[][] {
   return (node.metadata?.metadata?.metadata_rows ?? []).map(metaParts);
 }
 
-function toChannelSummary(node: ChannelSearchNode): ChannelSummary | null {
+function toChannelSummary(node: ChannelSearchNode, lang: Language): ChannelSummary | null {
   const id = node.id;
   const name = text(node.author?.name);
   if (!id || !name) return null;
@@ -254,8 +291,9 @@ function toChannelSummary(node: ChannelSearchNode): ChannelSummary | null {
   const stats = [first, second].filter(
     (value): value is string => value != null && !value.startsWith('@'),
   );
-  const subscribersText = stats.find((value) => /subscriber/i.test(value)) ?? stats[0] ?? null;
-  const videosText = stats.find((value) => /video/i.test(value)) ?? null;
+  const labels = LABELS[lang];
+  const subscribersText = stats.find((value) => labels.subscriber.test(value)) ?? stats[0] ?? null;
+  const videosText = stats.find((value) => labels.video.test(value)) ?? null;
 
   return {
     id,
@@ -268,8 +306,11 @@ function toChannelSummary(node: ChannelSearchNode): ChannelSummary | null {
   };
 }
 
-export async function searchChannels(query: string): Promise<ChannelSearchResponse> {
-  const yt = await getClient();
+export async function searchChannels(
+  query: string,
+  lang: Language = 'en',
+): Promise<ChannelSearchResponse> {
+  const yt = await getClient(lang);
   const search = await yt.search(query, { type: 'channel' });
 
   const seen = new Set<string>();
@@ -277,7 +318,7 @@ export async function searchChannels(query: string): Promise<ChannelSearchRespon
 
   for (const node of search.results) {
     if (node.type !== 'Channel') continue;
-    const mapped = toChannelSummary(node as ChannelSearchNode);
+    const mapped = toChannelSummary(node as ChannelSearchNode, lang);
     if (!mapped || seen.has(mapped.id)) continue;
     seen.add(mapped.id);
     results.push(mapped);
@@ -287,7 +328,7 @@ export async function searchChannels(query: string): Promise<ChannelSearchRespon
   return { query, results };
 }
 
-function lockupToResult(node: LockupNode): SearchResult | null {
+function lockupToResult(node: LockupNode, lang: Language): SearchResult | null {
   const id = node.content_id;
   const title = text(node.metadata?.title);
   if (!id || !title) return null;
@@ -302,6 +343,8 @@ function lockupToResult(node: LockupNode): SearchResult | null {
   const durationSeconds =
     typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? seconds : null;
 
+  const labels = LABELS[lang];
+
   return {
     id,
     title,
@@ -311,8 +354,8 @@ function lockupToResult(node: LockupNode): SearchResult | null {
       `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
     durationSeconds,
     durationText: durationSeconds != null ? formatDuration(durationSeconds) : null,
-    viewsText: firstRow.find((value) => /view/i.test(value)) ?? firstRow[0] ?? null,
-    publishedText: firstRow.find((value) => /ago|streamed|premiere/i.test(value)) ?? null,
+    viewsText: firstRow.find((value) => labels.view.test(value)) ?? firstRow[0] ?? null,
+    publishedText: firstRow.find((value) => labels.date.test(value)) ?? null,
     live: false,
   };
 }
@@ -323,8 +366,8 @@ export function isChannelId(value: string): boolean {
   return CHANNEL_ID.test(value);
 }
 
-export async function getChannel(id: string): Promise<ChannelPage | null> {
-  const yt = await getClient();
+export async function getChannel(id: string, lang: Language = 'en'): Promise<ChannelPage | null> {
+  const yt = await getClient(lang);
 
   let channel: Awaited<ReturnType<Innertube['getChannel']>>;
   try {
@@ -344,8 +387,9 @@ export async function getChannel(id: string): Promise<ChannelPage | null> {
   const secondRow = metaParts(rows[1]);
   const stats = secondRow.length > 0 ? secondRow : firstRow.filter((v) => !v.startsWith('@'));
   const handle = firstRow.find((value) => value.startsWith('@')) ?? null;
-  const subscribersText = stats.find((value) => /subscriber/i.test(value)) ?? stats[0] ?? null;
-  const videosText = stats.find((value) => /video/i.test(value)) ?? null;
+  const labels = LABELS[lang];
+  const subscribersText = stats.find((value) => labels.subscriber.test(value)) ?? stats[0] ?? null;
+  const videosText = stats.find((value) => labels.video.test(value)) ?? null;
 
   const videos: SearchResult[] = [];
   try {
@@ -354,7 +398,7 @@ export async function getChannel(id: string): Promise<ChannelPage | null> {
 
     for (const item of feed.videos) {
       const node = item as unknown as LockupNode;
-      const mapped = lockupToResult(node);
+      const mapped = lockupToResult(node, lang);
       if (!mapped || seen.has(mapped.id)) continue;
       seen.add(mapped.id);
       videos.push(mapped);

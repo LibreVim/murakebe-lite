@@ -1,10 +1,12 @@
 import type { ChannelSummary } from '@mihrab/shared';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
 import { StarMark } from '@/components/StarMark';
 
 export function ChannelRow({ channel }: { channel: ChannelSummary }) {
+  const { t } = useTranslation();
   const [avatarFailed, setAvatarFailed] = useState(false);
 
   return (
@@ -48,7 +50,7 @@ export function ChannelRow({ channel }: { channel: ChannelSummary }) {
         ) : null}
 
         <p className="mt-2 text-[10px] font-medium uppercase tracking-[0.2em] text-gold/55">
-          Open channel
+          {t('common.openChannel')}
         </p>
       </div>
     </Link>
