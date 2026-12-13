@@ -35,6 +35,8 @@ export type SearchResult = z.infer<typeof SearchResultSchema>;
 export const SearchResponseSchema = z.object({
   query: z.string(),
   results: z.array(SearchResultSchema),
+  // Opaque token for the next page. Missing on older servers.
+  continuation: z.string().nullable().default(null),
 });
 
 export type SearchResponse = z.infer<typeof SearchResponseSchema>;
@@ -62,18 +64,33 @@ export const StreamQualitySchema = z.object({
 
 export type StreamQuality = z.infer<typeof StreamQualitySchema>;
 
+export const SubtitleTrackSchema = z.object({
+  /** BCP-47-ish code from YouTube, for example `tr` or `pt-BR`. */
+  language: z.string(),
+  /** Human label already localised by the server. */
+  label: z.string(),
+  /** Same-origin proxy URL for the WebVTT file. */
+  url: z.string(),
+  /** Auto-generated captions rather than uploaded ones. */
+  automatic: z.boolean().default(false),
+});
+
+export type SubtitleTrack = z.infer<typeof SubtitleTrackSchema>;
+
 export const StreamInfoSchema = z.discriminatedUnion('mode', [
   z.object({
     mode: z.literal('dash'),
     manifestUrl: z.string(),
     maxHeight: z.number().nullable(),
     qualities: z.array(StreamQualitySchema).optional(),
+    subtitles: z.array(SubtitleTrackSchema).default([]),
   }),
   z.object({
     mode: z.literal('progressive'),
     url: z.string(),
     mimeType: z.string(),
     height: z.number().nullable(),
+    subtitles: z.array(SubtitleTrackSchema).default([]),
   }),
 ]);
 
@@ -94,6 +111,7 @@ export type ChannelSummary = z.infer<typeof ChannelSummarySchema>;
 export const ChannelSearchResponseSchema = z.object({
   query: z.string(),
   results: z.array(ChannelSummarySchema),
+  continuation: z.string().nullable().default(null),
 });
 
 export type ChannelSearchResponse = z.infer<typeof ChannelSearchResponseSchema>;
@@ -113,9 +131,18 @@ export const ChannelPageSchema = ChannelSummarySchema.extend({
   videos: z.array(SearchResultSchema),
   // Optional so older/on-device servers can omit the list without failing.
   playlists: z.array(ChannelPlaylistSchema).default([]),
+  videosContinuation: z.string().nullable().default(null),
 });
 
 export type ChannelPage = z.infer<typeof ChannelPageSchema>;
+
+/** One more page of a channel's video tab. */
+export const VideoPageSchema = z.object({
+  videos: z.array(SearchResultSchema),
+  continuation: z.string().nullable().default(null),
+});
+
+export type VideoPage = z.infer<typeof VideoPageSchema>;
 
 export const PlaylistSchema = z.object({
   id: z.string(),

@@ -9,9 +9,16 @@ import type {
   SearchResponse,
   SearchResult,
   Video,
+  VideoPage,
 } from '@mihrab/shared';
 import { formatDuration } from '@mihrab/shared';
 import { Innertube } from 'youtubei.js';
+import {
+  type ContinuationFeed,
+  InvalidContinuationError,
+  recallFeed,
+  rememberFeed,
+} from './pagination.js';
 
 /**
  * One InnerTube session per language. The session's `hl` decides the language
@@ -116,23 +123,45 @@ export function isVideoId(value: string): boolean {
   return VIDEO_ID.test(value);
 }
 
-export async function searchVideos(query: string, lang: Language = 'en'): Promise<SearchResponse> {
+export async function searchVideos(
+  query: string,
+  lang: Language = 'en',
+  continuation?: string,
+): Promise<SearchResponse> {
+  if (continuation) {
+    const feed = recallFeed(continuation, 'search', lang);
+    if (!feed) throw new InvalidContinuationError();
+    const next = (await feed.getContinuation()) as ContinuationFeed & { results: unknown[] };
+    return {
+      query,
+      results: collectSearchResults(next.results),
+      continuation: rememberFeed(next, 'search', lang),
+    };
+  }
+
   const yt = await getClient(lang);
   const search = await yt.search(query, { type: 'video' });
 
+  return {
+    query,
+    results: collectSearchResults(search.results),
+    continuation: rememberFeed(search as unknown as ContinuationFeed, 'search', lang),
+  };
+}
+
+function collectSearchResults(nodes: readonly unknown[]): SearchResult[] {
   const seen = new Set<string>();
   const results: SearchResult[] = [];
 
-  for (const node of search.results) {
+  for (const node of nodes) {
     if (!isVideoNode(node)) continue;
     const mapped = toSearchResult(node);
     if (!mapped || seen.has(mapped.id)) continue;
     seen.add(mapped.id);
     results.push(mapped);
-    if (results.length >= 24) break;
   }
 
-  return { query, results };
+  return results.slice(0, 24);
 }
 
 const compactNumber = new Map<Language, Intl.NumberFormat>([
@@ -320,23 +349,43 @@ function toChannelSummary(node: ChannelSearchNode, lang: Language): ChannelSumma
 export async function searchChannels(
   query: string,
   lang: Language = 'en',
+  continuation?: string,
 ): Promise<ChannelSearchResponse> {
+  if (continuation) {
+    const feed = recallFeed(continuation, 'channels', lang);
+    if (!feed) throw new InvalidContinuationError();
+    const next = (await feed.getContinuation()) as ContinuationFeed & { results: unknown[] };
+    return {
+      query,
+      results: collectChannels(next.results, lang),
+      continuation: rememberFeed(next, 'channels', lang),
+    };
+  }
+
   const yt = await getClient(lang);
   const search = await yt.search(query, { type: 'channel' });
 
+  return {
+    query,
+    results: collectChannels(search.results, lang),
+    continuation: rememberFeed(search as unknown as ContinuationFeed, 'channels', lang),
+  };
+}
+
+function collectChannels(nodes: readonly unknown[], lang: Language): ChannelSummary[] {
   const seen = new Set<string>();
   const results: ChannelSummary[] = [];
 
-  for (const node of search.results) {
-    if (node.type !== 'Channel') continue;
+  for (const node of nodes) {
+    if (node == null || typeof node !== 'object') continue;
+    if ((node as { type?: string }).type !== 'Channel') continue;
     const mapped = toChannelSummary(node as ChannelSearchNode, lang);
     if (!mapped || seen.has(mapped.id)) continue;
     seen.add(mapped.id);
     results.push(mapped);
-    if (results.length >= 20) break;
   }
 
-  return { query, results };
+  return results.slice(0, 20);
 }
 
 function lockupDurationSeconds(node: LockupNode): number | null {
@@ -452,15 +501,14 @@ export async function getChannel(id: string, lang: Language = 'en'): Promise<Cha
   ]);
 
   const videos: SearchResult[] = [];
+  let videosContinuation: string | null = null;
   if (videosFeed.status === 'fulfilled') {
-    const seen = new Set<string>();
-    for (const item of videosFeed.value.videos) {
-      const mapped = lockupToResult(item as unknown as LockupNode, lang, channelInfo);
-      if (!mapped || seen.has(mapped.id)) continue;
-      seen.add(mapped.id);
-      videos.push(mapped);
-      if (videos.length >= 40) break;
-    }
+    videos.push(...mapChannelVideos(videosFeed.value.videos, lang, channelInfo));
+    videosContinuation = rememberFeed(
+      videosFeed.value as unknown as ContinuationFeed,
+      'channel-videos',
+      lang,
+    );
   } else {
     console.warn('Could not load channel videos for', id, videosFeed.reason);
   }
@@ -479,7 +527,43 @@ export async function getChannel(id: string, lang: Language = 'en'): Promise<Cha
     console.warn('Could not load channel playlists for', id, playlistsFeed.reason);
   }
 
-  return { ...summary, videos, playlists };
+  return { ...summary, videos, playlists, videosContinuation };
+}
+
+function mapChannelVideos(
+  items: readonly unknown[],
+  lang: Language,
+  channel: Channel,
+  limit = 40,
+): SearchResult[] {
+  const seen = new Set<string>();
+  const videos: SearchResult[] = [];
+
+  for (const item of items) {
+    const mapped = lockupToResult(item as unknown as LockupNode, lang, channel);
+    if (!mapped || seen.has(mapped.id)) continue;
+    seen.add(mapped.id);
+    videos.push(mapped);
+    if (videos.length >= limit) break;
+  }
+
+  return videos;
+}
+
+export async function getChannelVideos(
+  id: string,
+  lang: Language,
+  continuation: string,
+): Promise<VideoPage> {
+  const feed = recallFeed(continuation, 'channel-videos', lang);
+  if (!feed) throw new InvalidContinuationError();
+
+  const next = (await feed.getContinuation()) as ContinuationFeed & { videos: unknown[] };
+
+  return {
+    videos: mapChannelVideos(next.videos, lang, { id, name: '', avatar: null }),
+    continuation: rememberFeed(next, 'channel-videos', lang),
+  };
 }
 
 const PLAYLIST_ID = /^[A-Za-z0-9_-]{10,128}$/;

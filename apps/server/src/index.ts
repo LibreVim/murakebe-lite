@@ -7,15 +7,18 @@ import fastifyStatic from '@fastify/static';
 import { type Language, LanguageSchema } from '@mihrab/shared';
 import Fastify from 'fastify';
 import { contentDisposition, normalizeDownloadHeight, prepareDownload } from './download.js';
+import { InvalidContinuationError } from './pagination.js';
 import {
   getManifest,
   getStreamInfo,
+  getSubtitleVtt,
   getYtDlpVersion,
   proxyMedia,
   StreamUnavailableError,
 } from './stream.js';
 import {
   getChannel,
+  getChannelVideos,
   getPlaylist,
   getVideo,
   isChannelId,
@@ -34,6 +37,23 @@ function readLanguage(query: unknown): Language {
   const value = (query as { lang?: unknown } | null | undefined)?.lang;
   const parsed = LanguageSchema.safeParse(value);
   return parsed.success ? parsed.data : 'en';
+}
+
+/** Continuation tokens are opaque; anything but a short string is ignored. */
+function readContinuation(query: unknown): string | undefined {
+  const value = (query as { continuation?: unknown } | null | undefined)?.continuation;
+  if (typeof value !== 'string') return undefined;
+  const token = value.trim();
+  return token.length > 0 && token.length <= 128 ? token : undefined;
+}
+
+function invalidContinuation(reply: {
+  code: (status: number) => { send: (body: unknown) => unknown };
+}) {
+  return reply.code(400).send({
+    error: 'invalid_continuation',
+    message: 'This list has expired. Reload to start again.',
+  });
 }
 
 const app = Fastify({
@@ -62,10 +82,12 @@ app.get('/api/search', async (request, reply) => {
 
   const q = query.trim().slice(0, 200);
   const lang = readLanguage(request.query);
+  const continuation = readContinuation(request.query);
 
   try {
-    return await searchVideos(q, lang);
+    return await searchVideos(q, lang, continuation);
   } catch (error) {
+    if (error instanceof InvalidContinuationError) return invalidContinuation(reply);
     request.log.error({ err: error }, 'search failed');
     return reply.code(502).send({
       error: 'search_failed',
@@ -82,10 +104,12 @@ app.get('/api/channels', async (request, reply) => {
 
   const q = query.trim().slice(0, 200);
   const lang = readLanguage(request.query);
+  const continuation = readContinuation(request.query);
 
   try {
-    return await searchChannels(q, lang);
+    return await searchChannels(q, lang, continuation);
   } catch (error) {
+    if (error instanceof InvalidContinuationError) return invalidContinuation(reply);
     request.log.error({ err: error }, 'channel search failed');
     return reply.code(502).send({
       error: 'search_failed',
@@ -113,6 +137,30 @@ app.get('/api/channel/:id', async (request, reply) => {
     return reply.code(502).send({
       error: 'channel_failed',
       message: 'Could not load this channel. Try again in a moment.',
+    });
+  }
+});
+
+app.get('/api/channel/:id/videos', async (request, reply) => {
+  const { id } = request.params as { id: string };
+  if (!isChannelId(id)) {
+    return reply.code(400).send({ error: 'invalid_request', message: 'Invalid channel id' });
+  }
+
+  const lang = readLanguage(request.query);
+  const continuation = readContinuation(request.query);
+  if (!continuation) {
+    return reply.code(400).send({ error: 'invalid_request', message: 'Missing continuation' });
+  }
+
+  try {
+    return await getChannelVideos(id, lang, continuation);
+  } catch (error) {
+    if (error instanceof InvalidContinuationError) return invalidContinuation(reply);
+    request.log.error({ err: error, id }, 'channel videos failed');
+    return reply.code(502).send({
+      error: 'channel_failed',
+      message: 'Could not load more videos. Try again in a moment.',
     });
   }
 });
@@ -207,6 +255,33 @@ app.get('/api/stream/:id', async (request, reply) => {
     return reply.code(status).send({
       error: 'stream_unavailable',
       message: error instanceof Error ? error.message : 'Could not prepare this video',
+    });
+  }
+});
+
+app.get('/api/subtitles/:id/:language', async (request, reply) => {
+  const { id, language } = request.params as { id: string; language: string };
+  if (!isVideoId(id) || !/^[A-Za-z0-9_-]{1,24}$/.test(language)) {
+    return reply.code(400).send({ error: 'invalid_request', message: 'Invalid subtitle request' });
+  }
+
+  try {
+    const body = await getSubtitleVtt(id, language);
+    if (!body) {
+      return reply
+        .code(404)
+        .send({ error: 'not_found', message: 'This subtitle track is not available' });
+    }
+    return reply
+      .header('content-type', 'text/vtt; charset=utf-8')
+      .header('cache-control', 'private, max-age=1800')
+      .send(body);
+  } catch (error) {
+    request.log.warn({ err: error, id, language }, 'subtitle fetch failed');
+    const status = error instanceof StreamUnavailableError ? error.statusCode : 502;
+    return reply.code(status).send({
+      error: 'subtitle_failed',
+      message: 'This subtitle track could not be loaded.',
     });
   }
 });

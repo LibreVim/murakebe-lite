@@ -22,6 +22,8 @@ export const tr = {
     share: 'Paylaş',
     linkCopied: 'Bağlantı kopyalandı',
     cancel: 'Vazgeç',
+    loadMore: 'Daha fazla yükle',
+    loadingMore: 'Daha fazlası yükleniyor…',
   },
   home: {
     suggestionEyebrow: 'Aramayı dene',
@@ -173,6 +175,10 @@ export const tr = {
     seekValue: '{{total}} içinde {{current}}',
     quality: 'Oynatma kalitesi',
     auto: 'Otomatik',
+    subtitles: 'Altyazılar',
+    subtitlesOff: 'Kapalı',
+    subtitleAuto: 'otomatik',
+    subtitleError: 'Bu altyazı yüklenemedi.',
     fullscreen: 'Tam ekran',
     exitFullscreen: 'Tam ekrandan çık',
     errorTitle: 'Ekran karardı.',
@@ -229,5 +235,7 @@ export const tr = {
       'Bu video hazırlanamadı. Gizli olabilir, kaldırılmış olabilir ya da engellenmiş olabilir.',
     download_failed: 'İndirme hazırlanamadı.',
     playlist_failed: 'Bu oynatma listesi yüklenemedi. Birazdan tekrar dene.',
+    load_more_failed: 'Devamı yüklenemedi. Tekrar dene.',
+    invalid_continuation: 'Bu liste çok bekledi. Baştan başlamak için sayfayı yenile.',
   },
 } satisfies Translation;

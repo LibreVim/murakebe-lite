@@ -36,6 +36,12 @@ interface YtFormat {
   filesize_approx?: number | null;
 }
 
+interface YtCaptionFormat {
+  ext: string;
+  url?: string;
+  name?: string;
+}
+
 interface YtInfo {
   id?: string;
   title?: string;
@@ -43,6 +49,17 @@ interface YtInfo {
   is_live?: boolean;
   formats?: YtFormat[];
   requested_formats?: YtFormat[];
+  subtitles?: Record<string, YtCaptionFormat[]>;
+  automatic_captions?: Record<string, YtCaptionFormat[]>;
+}
+
+export interface SubtitleSource {
+  language: string;
+  label: string;
+  /** Upstream timedtext URL from yt-dlp; never sent to the browser. */
+  url: string;
+  ext: string;
+  automatic: boolean;
 }
 
 export interface MediaTrack {
@@ -73,6 +90,7 @@ export interface ResolvedStream {
   video: MediaTrack[];
   audio: MediaTrack | null;
   progressive: ProgressiveTrack | null;
+  subtitles: SubtitleSource[];
   expiresAt: number;
 }
 
@@ -132,6 +150,72 @@ function pickProgressiveFormat(formats: YtFormat[]): YtFormat | null {
     usable.sort((a, b) => (b.height ?? 0) - (a.height ?? 0))[0] ??
     null
   );
+}
+
+function subtitleLabel(code: string, uiLang: string): string {
+  try {
+    const label = new Intl.DisplayNames([uiLang], { type: 'language' }).of(code);
+    if (label && label !== code) return label;
+  } catch {
+    // Fall through to the raw code.
+  }
+  return code;
+}
+
+/**
+ * Manual captions win over automatic ones, and `vtt` wins over `json3`
+ * because it needs no conversion. YouTube also exposes both `en` and
+ * `en-orig`; the latter is redundant for the menu.
+ */
+function pickSubtitleSources(info: YtInfo, uiLang: string): SubtitleSource[] {
+  const seen = new Set<string>();
+
+  const pick = (formats: YtCaptionFormat[]): YtCaptionFormat | null => {
+    // yt-dlp mixes HLS caption playlists into the same list. A <track> can
+    // only consume plain WebVTT, so prefer the timedtext endpoint, then any
+    // remaining plain-text format.
+    const isHls = (format: YtCaptionFormat) => /\.m3u8(\?|$)/.test(format.url ?? '');
+    const timedtext = formats.filter((format) => format.url && !isHls(format));
+    return (
+      timedtext.find((format) => format.ext === 'vtt') ??
+      timedtext.find((format) => format.ext === 'json3') ??
+      null
+    );
+  };
+
+  const collect = (
+    source: Record<string, YtCaptionFormat[]> | undefined,
+    automatic: boolean,
+  ): SubtitleSource[] => {
+    if (!source) return [];
+    const tracks: SubtitleSource[] = [];
+    for (const [code, formats] of Object.entries(source)) {
+      if (code === 'live_chat' || code.endsWith('-orig') || seen.has(code)) continue;
+      if (!Array.isArray(formats)) continue;
+      const chosen = pick(formats);
+      if (!chosen?.url) continue;
+      seen.add(code);
+      tracks.push({
+        language: code,
+        label: subtitleLabel(code, uiLang),
+        url: chosen.url,
+        ext: chosen.ext,
+        automatic,
+      });
+    }
+    return tracks;
+  };
+
+  const manual = collect(info.subtitles, false);
+  // Auto captions arrive in YouTube's own order, which buries some languages
+  // past any sane cap. Sort them by their display name instead, so the menu
+  // reads like a language list and nothing gets cut off — `tr` included.
+  const automatic = collect(info.automatic_captions, true).sort((a, b) =>
+    a.label.localeCompare(b.label, uiLang),
+  );
+
+  // No hard cap: the menu scrolls. The limit only guards against absurd input.
+  return [...manual, ...automatic].slice(0, 400);
 }
 
 async function readByteRange(url: string, end = 262_143): Promise<Buffer> {
@@ -366,6 +450,8 @@ async function resolveStreamUncached(id: string): Promise<ResolvedStream> {
     video,
     audio,
     progressive,
+    // Labels are localised in the client; English is only a fallback.
+    subtitles: pickSubtitleSources(info, 'en'),
     expiresAt: Date.now() + CACHE_TTL_MS,
   };
 
@@ -426,6 +512,7 @@ export async function getStreamInfo(id: string): Promise<StreamInfo> {
           width: track.width,
           itag: track.itag,
         })),
+      subtitles: subtitleInfo(id, stream),
     };
   }
 
@@ -435,10 +522,162 @@ export async function getStreamInfo(id: string): Promise<StreamInfo> {
       url: `/api/stream/${id}/media?itag=${encodeURIComponent(stream.progressive.itag)}`,
       mimeType: stream.progressive.mimeType,
       height: stream.progressive.height,
+      subtitles: subtitleInfo(id, stream),
     };
   }
 
   throw new StreamUnavailableError('No playable stream was found for this video');
+}
+
+function subtitleInfo(id: string, stream: ResolvedStream) {
+  return stream.subtitles.map((track) => ({
+    language: track.language,
+    label: track.label,
+    url: `/api/subtitles/${id}/${encodeURIComponent(track.language)}`,
+    automatic: track.automatic,
+  }));
+}
+
+const subtitleCache = new LRUCache<string, string>({ max: 120, ttl: CACHE_TTL_MS });
+
+function vttTime(milliseconds: number): string {
+  const total = Math.max(0, Math.round(milliseconds));
+  const hours = Math.floor(total / 3_600_000);
+  const minutes = Math.floor((total % 3_600_000) / 60_000);
+  const seconds = Math.floor((total % 60_000) / 1000);
+  const millis = total % 1000;
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(
+    seconds,
+  ).padStart(2, '0')}.${String(millis).padStart(3, '0')}`;
+}
+
+function json3ToVtt(body: string): string | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return null;
+  }
+
+  if (parsed == null || typeof parsed !== 'object') return null;
+  const events = (parsed as { events?: unknown }).events;
+  if (!Array.isArray(events)) return null;
+
+  const cues: string[] = [];
+  for (const event of events) {
+    if (event == null || typeof event !== 'object') continue;
+    const { tStartMs, dDurationMs, segs } = event as {
+      tStartMs?: number;
+      dDurationMs?: number;
+      segs?: Array<{ utf8?: string }>;
+    };
+    if (typeof tStartMs !== 'number' || !Array.isArray(segs)) continue;
+    const text = segs
+      .map((seg) => seg.utf8 ?? '')
+      .join('')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!text) continue;
+    const escaped = text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+    const duration = typeof dDurationMs === 'number' && dDurationMs > 0 ? dDurationMs : 2000;
+    cues.push(`${vttTime(tStartMs)} --> ${vttTime(tStartMs + duration)}\n${escaped}`);
+  }
+
+  return cues.length > 0 ? `WEBVTT\n\n${cues.join('\n\n')}\n` : null;
+}
+
+const CAPTION_USER_AGENT =
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36';
+
+/** 429 from timedtext is common when a menu is opened; give it a moment. */
+const CAPTION_RETRY_DELAYS_MS = [500, 1500, 3000];
+
+async function fetchCaption(url: string): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20_000);
+  try {
+    return await fetch(url, {
+      headers: {
+        'User-Agent': CAPTION_USER_AGENT,
+        'Accept-Encoding': 'identity',
+        Referer: 'https://www.youtube.com/',
+      },
+      signal: controller.signal,
+      redirect: 'follow',
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Concurrent requests for the same track share one upstream fetch. */
+const subtitlePending = new Map<string, Promise<string | null>>();
+
+async function resolveSubtitleVtt(id: string, language: string): Promise<string | null> {
+  let stream = await resolveStream(id);
+  let track = stream.subtitles.find((entry) => entry.language === language);
+  if (!track) return null;
+
+  let refreshed = false;
+
+  for (let attempt = 0; ; attempt += 1) {
+    const response = await fetchCaption(track.url);
+
+    if (response.ok) {
+      const raw = await response.text();
+      const body = raw.trimStart().startsWith('WEBVTT') ? raw : json3ToVtt(raw);
+      if (!body) throw new StreamUnavailableError('Caption track could not be converted', 502);
+      return body;
+    }
+
+    const status = response.status;
+    const expired = status === 403 || status === 404 || status === 410;
+
+    // A signed timedtext URL can expire while the stream info is still cached.
+    // Ask yt-dlp for a fresh one once before giving up.
+    if (expired && !refreshed) {
+      refreshed = true;
+      try {
+        stream = await refreshStream(id);
+        const fresh = stream.subtitles.find((entry) => entry.language === language);
+        if (fresh) track = fresh;
+      } catch {
+        // Keep the old URL and let the retry/throw logic below decide.
+      }
+      continue;
+    }
+
+    const delay = CAPTION_RETRY_DELAYS_MS[attempt];
+    if ((status === 429 || status >= 500) && delay != null) {
+      await sleep(delay);
+      continue;
+    }
+
+    throw new StreamUnavailableError(`Caption origin returned ${status}`, 502);
+  }
+}
+
+/** Fetches one caption track and normalises it to WebVTT. */
+export async function getSubtitleVtt(id: string, language: string): Promise<string | null> {
+  const key = `${id}:${language}`;
+  const cached = subtitleCache.get(key);
+  if (cached) return cached;
+
+  const inFlight = subtitlePending.get(key);
+  if (inFlight) return inFlight;
+
+  const promise = resolveSubtitleVtt(id, language)
+    .then((body) => {
+      if (body) subtitleCache.set(key, body);
+      return body;
+    })
+    .finally(() => subtitlePending.delete(key));
+  subtitlePending.set(key, promise);
+  return promise;
 }
 
 function xmlEscape(value: string): string {

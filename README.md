@@ -9,9 +9,11 @@ no comments, no autoplay.
 
 Desktop v1 is complete: video and channel search, channel pages with videos and
 playlists, playlist pages, watch, adaptive DASH playback with manual quality selection,
-MP4 downloads with live progress, light/dark themes, and a keyboard-friendly interface.
-The Android app shares the same React UI inside Capacitor and runs its own extraction
-server on device with NewPipeExtractor, so it works without a PC.
+subtitle tracks with language selection, MP4 downloads with live progress, light/dark
+themes, and a keyboard-friendly interface. Long lists grow through an explicit **Load
+more** button instead of infinite scroll: search results, channel search and a channel's
+video tab. The Android app shares the same React UI inside Capacitor and runs its own
+extraction server on device with NewPipeExtractor, so it works without a PC.
 
 The web client is bilingual (English and Turkish) and ships a settings page for language,
 theme and the default playback quality. Local watch history with auto-resume, sharing,

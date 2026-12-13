@@ -1,10 +1,12 @@
-import { useQuery } from '@tanstack/react-query';
+import type { ChannelPage as ChannelPageData, SearchResult } from '@mihrab/shared';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { ChannelRowSkeleton } from '@/components/ChannelRow';
 import { GirihPattern } from '@/components/GirihPattern';
+import { LoadMore } from '@/components/LoadMore';
 import { Notice } from '@/components/Notice';
 import { PlaylistCard } from '@/components/PlaylistCard';
 import { SearchBar } from '@/components/SearchBar';
@@ -15,11 +17,18 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { api, shouldRetry } from '@/lib/api';
 import { translateError } from '@/lib/errors';
 import { searchTarget } from '@/lib/links';
-import { cn } from '@/lib/utils';
+import { cn, uniqueById } from '@/lib/utils';
 
 const SKELETON_KEYS = ['one', 'two', 'three', 'four', 'five'];
 
 type ChannelTab = 'videos' | 'playlists';
+
+interface ChannelFeedPage {
+  /** Present on the first page only; later pages reuse it. */
+  channel: ChannelPageData | null;
+  videos: SearchResult[];
+  continuation: string | null;
+}
 
 export function ChannelPage() {
   const { t } = useTranslation();
@@ -27,15 +36,33 @@ export function ChannelPage() {
   const navigate = useNavigate();
   const [tab, setTab] = useState<ChannelTab>('videos');
 
-  const channelQuery = useQuery({
+  const channelQuery = useInfiniteQuery({
     queryKey: ['channel', id],
-    queryFn: () => api.channel(id),
+    queryFn: async ({ pageParam }): Promise<ChannelFeedPage> => {
+      if (pageParam) {
+        const page = await api.channelVideos(id, pageParam);
+        return { channel: null, videos: page.videos, continuation: page.continuation };
+      }
+      const first = await api.channel(id);
+      return { channel: first, videos: first.videos, continuation: first.videosContinuation };
+    },
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.continuation,
     enabled: id.length > 0,
     staleTime: 10 * 60 * 1000,
     retry: shouldRetry,
   });
 
-  const channel = channelQuery.data;
+  const pages = channelQuery.data?.pages ?? [];
+  const channel = pages[0]?.channel ?? null;
+  const videos = uniqueById(pages.flatMap((page) => page.videos)).map((video) =>
+    video.channel.name === '' && channel
+      ? {
+          ...video,
+          channel: { id: channel.id, name: channel.name, avatar: channel.avatar },
+        }
+      : video,
+  );
   useDocumentTitle(channel ? `${channel.name} — mihrab` : 'mihrab');
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset scroll on a new channel
@@ -51,12 +78,12 @@ export function ChannelPage() {
     {
       value: 'videos',
       label: t('channel.videos'),
-      count: channelQuery.data?.videos.length ?? 0,
+      count: videos.length,
     },
     {
       value: 'playlists',
       label: t('channel.playlists'),
-      count: channelQuery.data?.playlists.length ?? 0,
+      count: channel?.playlists.length ?? 0,
     },
   ];
 
@@ -203,7 +230,7 @@ export function ChannelPage() {
                   <StarMark size={4} className="text-gold/45" />
                 </div>
               </>
-            ) : channel.videos.length === 0 ? (
+            ) : videos.length === 0 ? (
               <Notice
                 eyebrow={t('channel.emptyEyebrow')}
                 title={t('channel.emptyTitle')}
@@ -217,15 +244,23 @@ export function ChannelPage() {
             ) : (
               <>
                 <div className="divide-y divide-line">
-                  {channel.videos.map((video) => (
+                  {videos.map((video) => (
                     <VideoRow key={video.id} result={video} />
                   ))}
                 </div>
-                <div className="flex items-center justify-center gap-3 py-12 text-[9px] font-medium uppercase tracking-[0.26em] text-faint/75">
-                  <StarMark size={4} className="text-gold/45" />
-                  <span>{t('channel.endOfVideos')}</span>
-                  <StarMark size={4} className="text-gold/45" />
-                </div>
+                {channelQuery.hasNextPage ? (
+                  <LoadMore
+                    loading={channelQuery.isFetchingNextPage}
+                    failed={channelQuery.isFetchNextPageError}
+                    onClick={() => void channelQuery.fetchNextPage()}
+                  />
+                ) : (
+                  <div className="flex items-center justify-center gap-3 py-12 text-[9px] font-medium uppercase tracking-[0.26em] text-faint/75">
+                    <StarMark size={4} className="text-gold/45" />
+                    <span>{t('channel.endOfVideos')}</span>
+                    <StarMark size={4} className="text-gold/45" />
+                  </div>
+                )}
               </>
             )}
           </>

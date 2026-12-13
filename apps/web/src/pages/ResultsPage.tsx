@@ -1,11 +1,12 @@
 import type { ChannelSummary, SearchResult } from '@mihrab/shared';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { ChannelRow, ChannelRowSkeleton } from '@/components/ChannelRow';
 import { GirihPattern } from '@/components/GirihPattern';
+import { LoadMore } from '@/components/LoadMore';
 import { Notice } from '@/components/Notice';
 import { SearchBar } from '@/components/SearchBar';
 import { SiteHeader } from '@/components/SiteHeader';
@@ -15,15 +16,16 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { api, shouldRetry } from '@/lib/api';
 import { translateError } from '@/lib/errors';
 import { parseContentLink, searchTarget } from '@/lib/links';
-import { cn } from '@/lib/utils';
+import { cn, uniqueById } from '@/lib/utils';
 
 const SKELETON_KEYS = ['one', 'two', 'three', 'four', 'five'];
 
 type Mode = 'videos' | 'channels';
 
-interface SearchPayload {
+interface SearchPage {
   videos: SearchResult[];
   channels: ChannelSummary[];
+  continuation: string | null;
 }
 
 export function ResultsPage() {
@@ -35,16 +37,18 @@ export function ResultsPage() {
   const mode: Mode = params.get('type') === 'channels' ? 'channels' : 'videos';
   useDocumentTitle(query ? `${query} — mihrab` : 'mihrab');
 
-  const search = useQuery({
+  const search = useInfiniteQuery({
     queryKey: ['search', mode, query],
-    queryFn: async (): Promise<SearchPayload> => {
+    queryFn: async ({ pageParam }): Promise<SearchPage> => {
       if (mode === 'channels') {
-        const response = await api.searchChannels(query);
-        return { videos: [], channels: response.results };
+        const response = await api.searchChannels(query, pageParam);
+        return { videos: [], channels: response.results, continuation: response.continuation };
       }
-      const response = await api.search(query);
-      return { videos: response.results, channels: [] };
+      const response = await api.search(query, pageParam);
+      return { videos: response.results, channels: [], continuation: response.continuation };
     },
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.continuation,
     enabled: query.length > 0,
     staleTime: 5 * 60 * 1000,
     retry: shouldRetry,
@@ -77,8 +81,9 @@ export function ResultsPage() {
     { value: 'channels', label: t('search.channels') },
   ];
 
-  const videos = search.data?.videos ?? [];
-  const channels = search.data?.channels ?? [];
+  const pages = search.data?.pages ?? [];
+  const videos = uniqueById(pages.flatMap((page) => page.videos));
+  const channels = uniqueById(pages.flatMap((page) => page.channels));
   const count = mode === 'channels' ? channels.length : videos.length;
   const countLabel =
     mode === 'channels' ? t('search.channelCount', { count }) : t('search.resultCount', { count });
@@ -148,7 +153,7 @@ export function ResultsPage() {
               )}
             </div>
           </div>
-        ) : search.isError ? (
+        ) : search.isError && !search.data ? (
           <Notice
             eyebrow={t('search.unavailableEyebrow')}
             title={t('search.unavailableTitle')}
@@ -177,11 +182,19 @@ export function ResultsPage() {
                 ? channels.map((channel) => <ChannelRow key={channel.id} channel={channel} />)
                 : videos.map((result) => <VideoRow key={result.id} result={result} />)}
             </div>
-            <div className="flex items-center justify-center gap-3 py-12 text-[9px] font-medium uppercase tracking-[0.26em] text-faint/75">
-              <StarMark size={4} className="text-gold/45" />
-              <span>{t('search.endOfResults')}</span>
-              <StarMark size={4} className="text-gold/45" />
-            </div>
+            {search.hasNextPage ? (
+              <LoadMore
+                loading={search.isFetchingNextPage}
+                failed={search.isFetchNextPageError}
+                onClick={() => void search.fetchNextPage()}
+              />
+            ) : (
+              <div className="flex items-center justify-center gap-3 py-12 text-[9px] font-medium uppercase tracking-[0.26em] text-faint/75">
+                <StarMark size={4} className="text-gold/45" />
+                <span>{t('search.endOfResults')}</span>
+                <StarMark size={4} className="text-gold/45" />
+              </div>
+            )}
           </>
         )}
       </main>

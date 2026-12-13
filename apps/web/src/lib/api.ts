@@ -12,6 +12,8 @@ import {
   type StreamInfo,
   StreamInfoSchema,
   type Video,
+  type VideoPage,
+  VideoPageSchema,
   VideoSchema,
 } from '@mihrab/shared';
 import type { ZodType } from 'zod';
@@ -69,14 +71,32 @@ async function request<T>(path: string, schema: ZodType<T>): Promise<T> {
 }
 
 export const api = {
-  search: (query: string): Promise<SearchResponse> =>
-    request(`/api/search?q=${encodeURIComponent(query)}`, SearchResponseSchema),
+  search: (query: string, continuation?: string | null): Promise<SearchResponse> =>
+    request(
+      `/api/search?q=${encodeURIComponent(query)}${
+        continuation ? `&continuation=${encodeURIComponent(continuation)}` : ''
+      }`,
+      SearchResponseSchema,
+    ),
 
-  searchChannels: (query: string): Promise<ChannelSearchResponse> =>
-    request(`/api/channels?q=${encodeURIComponent(query)}`, ChannelSearchResponseSchema),
+  searchChannels: (query: string, continuation?: string | null): Promise<ChannelSearchResponse> =>
+    request(
+      `/api/channels?q=${encodeURIComponent(query)}${
+        continuation ? `&continuation=${encodeURIComponent(continuation)}` : ''
+      }`,
+      ChannelSearchResponseSchema,
+    ),
 
   channel: (id: string): Promise<ChannelPage> =>
     request(`/api/channel/${encodeURIComponent(id)}`, ChannelPageSchema),
+
+  channelVideos: (id: string, continuation: string): Promise<VideoPage> =>
+    request(
+      `/api/channel/${encodeURIComponent(id)}/videos?continuation=${encodeURIComponent(
+        continuation,
+      )}`,
+      VideoPageSchema,
+    ),
 
   video: (id: string): Promise<Video> =>
     request(`/api/video/${encodeURIComponent(id)}`, VideoSchema),

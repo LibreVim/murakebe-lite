@@ -24,6 +24,8 @@ export const en = {
     share: 'Share',
     linkCopied: 'Link copied',
     cancel: 'Cancel',
+    loadMore: 'Load more',
+    loadingMore: 'Loading more…',
   },
   home: {
     suggestionEyebrow: 'Try searching',
@@ -174,6 +176,10 @@ export const en = {
     seekValue: '{{current}} of {{total}}',
     quality: 'Playback quality',
     auto: 'Auto',
+    subtitles: 'Subtitles',
+    subtitlesOff: 'Off',
+    subtitleAuto: 'auto',
+    subtitleError: 'That subtitle track could not be loaded.',
     fullscreen: 'Full screen',
     exitFullscreen: 'Exit full screen',
     errorTitle: 'The screen went dark.',
@@ -229,6 +235,8 @@ export const en = {
     stream_unavailable: 'This video could not be prepared. It may be private, removed, or blocked.',
     download_failed: 'The download could not be prepared.',
     playlist_failed: 'Could not load this playlist. Try again in a moment.',
+    load_more_failed: 'Could not load more. Try again.',
+    invalid_continuation: 'This list took too long. Reload the page to start again.',
   },
 };
 

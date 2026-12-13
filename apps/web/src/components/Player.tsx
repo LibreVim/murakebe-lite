@@ -1,6 +1,7 @@
 import type { StreamInfo, Video } from '@mihrab/shared';
 import type { MediaPlayerClass } from 'dashjs';
 import {
+  Captions,
   Check,
   Maximize,
   Minimize,
@@ -37,13 +38,14 @@ interface PlayerProps {
 const HIDE_DELAY_MS = 2600;
 
 export function Player({ video, stream }: PlayerProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const settings = useSettings();
 
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const playerRef = useRef<MediaPlayerClass | null>(null);
   const qualityMenuRef = useRef<HTMLDivElement>(null);
+  const subtitleMenuRef = useRef<HTMLDivElement>(null);
   const hideTimer = useRef<number | null>(null);
   const clickTimer = useRef<number | null>(null);
   const seekBarRef = useRef<HTMLDivElement>(null);
@@ -63,6 +65,10 @@ export function Player({ video, stream }: PlayerProps) {
   const [error, setError] = useState<string | null>(null);
   const [quality, setQuality] = useState<number | 'auto'>(settings.defaultQuality);
   const [qualityMenuOpen, setQualityMenuOpen] = useState(false);
+  const [subtitle, setSubtitle] = useState<string | null>(null);
+  const [subtitleMenuOpen, setSubtitleMenuOpen] = useState(false);
+  const [subtitleFailed, setSubtitleFailed] = useState(false);
+  const subtitles = stream.subtitles ?? [];
 
   const defaultQualityRef = useRef(settings.defaultQuality);
   defaultQualityRef.current = settings.defaultQuality;
@@ -83,6 +89,18 @@ export function Player({ video, stream }: PlayerProps) {
   const progress = duration > 0 ? Math.min(1, current / duration) : 0;
   const bufferedRatio = duration > 0 ? Math.min(1, buffered / duration) : 0;
   const qualities = stream.mode === 'dash' ? (stream.qualities ?? []) : [];
+  const activeSubtitle = subtitles.find((track) => track.language === subtitle) ?? null;
+
+  const subtitleName = (track: (typeof subtitles)[number]): string => {
+    let label = track.label;
+    try {
+      label =
+        new Intl.DisplayNames([i18n.language], { type: 'language' }).of(track.language) ?? label;
+    } catch {
+      // Keep the server label.
+    }
+    return track.automatic ? `${label} · ${t('player.subtitleAuto')}` : label;
+  };
 
   const clearHideTimer = useCallback(() => {
     if (hideTimer.current != null) {
@@ -342,13 +360,39 @@ export function Player({ video, stream }: PlayerProps) {
   }, []);
 
   useEffect(() => {
-    if (!qualityMenuOpen) return;
+    if (!qualityMenuOpen && !subtitleMenuOpen) return;
     const onPointerDown = (event: PointerEvent) => {
-      if (!qualityMenuRef.current?.contains(event.target as Node)) setQualityMenuOpen(false);
+      const target = event.target as Node;
+      if (qualityMenuOpen && !qualityMenuRef.current?.contains(target)) {
+        setQualityMenuOpen(false);
+      }
+      if (subtitleMenuOpen && !subtitleMenuRef.current?.contains(target)) {
+        setSubtitleMenuOpen(false);
+      }
     };
     document.addEventListener('pointerdown', onPointerDown);
     return () => document.removeEventListener('pointerdown', onPointerDown);
-  }, [qualityMenuOpen]);
+  }, [qualityMenuOpen, subtitleMenuOpen]);
+
+  // Native <track> elements need the mode set after React has rendered them.
+  useEffect(() => {
+    const element = videoRef.current;
+    if (!element) return;
+    const list = element.textTracks;
+    for (let index = 0; index < list.length; index += 1) {
+      const track = list[index];
+      if (!track) continue;
+      track.mode = subtitle != null && track.language === subtitle ? 'showing' : 'disabled';
+    }
+  }, [subtitle]);
+
+  // A caption track can fail (expired URL, upstream throttling). Say so once
+  // instead of leaving the viewer wondering why nothing appears.
+  useEffect(() => {
+    if (!subtitleFailed) return;
+    const timer = window.setTimeout(() => setSubtitleFailed(false), 6000);
+    return () => window.clearTimeout(timer);
+  }, [subtitleFailed]);
 
   useEffect(() => {
     return () => {
@@ -569,7 +613,19 @@ export function Player({ video, stream }: PlayerProps) {
           event.preventDefault();
           void toggleFullscreen();
         }}
-      />
+      >
+        {activeSubtitle ? (
+          <track
+            key={activeSubtitle.language}
+            kind="subtitles"
+            srcLang={activeSubtitle.language}
+            label={subtitleName(activeSubtitle)}
+            src={apiUrl(activeSubtitle.url)}
+            default
+            onError={() => setSubtitleFailed(true)}
+          />
+        ) : null}
+      </video>
 
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
         <span className="absolute left-2.5 top-2.5 h-3.5 w-3.5 border-l border-t border-gold/45" />
@@ -614,6 +670,15 @@ export function Player({ video, stream }: PlayerProps) {
         </div>
       ) : null}
 
+      {subtitleFailed ? (
+        <div
+          role="status"
+          className="absolute bottom-16 right-2.5 z-20 max-w-[min(80%,320px)] rounded-lg border border-white/15 bg-black/85 px-3 py-1.5 text-[11px] leading-snug text-white/75 backdrop-blur sm:bottom-20 sm:right-3.5"
+        >
+          {t('player.subtitleError')}
+        </div>
+      ) : null}
+
       {error ? (
         <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-black/85 px-6 text-center">
           <MihrabMark size={40} variant="compact" />
@@ -637,7 +702,7 @@ export function Player({ video, stream }: PlayerProps) {
       <div
         className={cn(
           'absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-2.5 pb-2 pt-12 transition-opacity duration-300 sm:px-4 sm:pb-3 sm:pt-16',
-          controlsVisible || !playing || qualityMenuOpen
+          controlsVisible || !playing || qualityMenuOpen || subtitleMenuOpen
             ? 'opacity-100'
             : 'pointer-events-none opacity-0',
         )}
@@ -747,12 +812,90 @@ export function Player({ video, stream }: PlayerProps) {
               className="volume-range hidden w-20 cursor-pointer sm:block"
             />
 
+            {subtitles.length > 0 ? (
+              <div ref={subtitleMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSubtitleMenuOpen((value) => !value);
+                    setQualityMenuOpen(false);
+                    revealControls();
+                  }}
+                  aria-label={t('player.subtitles')}
+                  aria-haspopup="menu"
+                  aria-expanded={subtitleMenuOpen}
+                  className={cn(
+                    'flex h-8 items-center gap-1 rounded-full px-2 text-[11px] font-medium tabular-nums transition-colors hover:bg-white/10 hover:text-white',
+                    subtitle ? 'text-gold-bright' : 'text-white/85',
+                  )}
+                >
+                  <Captions size={16} strokeWidth={1.8} aria-hidden="true" />
+                </button>
+
+                {subtitleMenuOpen ? (
+                  <div
+                    role="menu"
+                    aria-label={t('player.subtitles')}
+                    className="absolute bottom-full right-0 z-40 mb-2 max-h-[min(60vh,320px)] w-48 overflow-y-auto rounded-xl border border-white/15 bg-black/95 py-1 shadow-[0_12px_40px_rgb(0_0_0/0.6)] backdrop-blur"
+                  >
+                    <button
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={subtitle == null}
+                      onClick={() => {
+                        setSubtitle(null);
+                        setSubtitleFailed(false);
+                        setSubtitleMenuOpen(false);
+                      }}
+                      className="flex w-full items-center justify-between px-3 py-2 text-left text-[12px] text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+                    >
+                      {t('player.subtitlesOff')}
+                      {subtitle == null ? (
+                        <Check
+                          size={13}
+                          strokeWidth={2.2}
+                          className="text-gold"
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                    </button>
+
+                    {subtitles.map((track) => (
+                      <button
+                        key={track.language}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={subtitle === track.language}
+                        onClick={() => {
+                          setSubtitle(track.language);
+                          setSubtitleFailed(false);
+                          setSubtitleMenuOpen(false);
+                        }}
+                        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[12px] text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+                      >
+                        <span className="truncate">{subtitleName(track)}</span>
+                        {subtitle === track.language ? (
+                          <Check
+                            size={13}
+                            strokeWidth={2.2}
+                            className="shrink-0 text-gold"
+                            aria-hidden="true"
+                          />
+                        ) : null}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
             {qualities.length > 0 ? (
               <div ref={qualityMenuRef} className="relative">
                 <button
                   type="button"
                   onClick={() => {
                     setQualityMenuOpen((value) => !value);
+                    setSubtitleMenuOpen(false);
                     revealControls();
                   }}
                   aria-label={t('player.quality')}
