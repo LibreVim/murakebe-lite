@@ -5,6 +5,13 @@
 A quiet, local-first video search app. Search, watch, leave. No feed, no recommendations,
 no comments, no autoplay.
 
+## Download
+
+The Android APK is attached to every release:
+[github.com/subhan-mammadli/mihrab/releases/latest](https://github.com/subhan-mammadli/mihrab/releases/latest).
+
+The desktop app runs from source (`pnpm install && pnpm dev`, see below).
+
 ## Status
 
 Desktop v1 is complete: video and channel search, channel pages with videos and
@@ -143,8 +150,10 @@ cd apps/android/android && ./gradlew assembleRelease
 ```
 
 Without these variables the release APK is signed with the debug key so it stays installable.
-Tagging a commit with `v*` runs `.github/workflows/android.yml` and attaches the signed APK to
-the GitHub release. Add the four values as repository secrets (`MIHRAB_KEYSTORE_BASE64`,
+A GitHub Actions workflow is ready at [`docs/ci/android.yml`](./docs/ci/android.yml); copy it
+to `.github/workflows/android.yml` to build and attach the APK whenever a `v*` tag is pushed.
+Creating that file needs a token with the `workflow` scope (`gh auth refresh -s workflow`).
+Add the four values as repository secrets (`MIHRAB_KEYSTORE_BASE64`,
 `MIHRAB_KEYSTORE_PASSWORD`, `MIHRAB_KEY_ALIAS`, `MIHRAB_KEY_PASSWORD`) to sign CI builds.
 
 ## License
