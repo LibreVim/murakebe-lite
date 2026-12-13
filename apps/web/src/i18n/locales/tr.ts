@@ -120,6 +120,46 @@ export const tr = {
     goneMessage:
       'Gizli olabilir, kaldırılmış olabilir ya da bulunduğun bölgede engellenmiş olabilir.',
     loadErrorTitle: 'Bu video yüklenemedi.',
+    adFallback: 'Reklamlı oynatma burada açılamadı, sade izlemeye geçildi.',
+    dismiss: 'Kapat',
+    cleanMode: 'Sade oynatma',
+    adMode: 'Reklamlı',
+    switchToClean: 'Sade izlemeye geç',
+    switchToAds: 'Reklamlı izle',
+  },
+  playback: {
+    eyebrow: 'İzlemeden önce',
+    title: 'Nasıl izlemek istersin?',
+    message: 'Hiçbir seçim hatırlanmaz. Her video yeniden sorar.',
+    clean: 'Sade izle',
+    cleanHint: 'mihrab’ın kendi oynatıcısı. Reklam yok, YouTube arayüzü yok.',
+    ads: 'Reklamlı izle',
+    adsHint: 'YouTube oynatıcısı. Reklam geliri içerik üreticisine ulaşabilir.',
+    riskNote: 'Sade izleme, içerik üreticisinin hakkına girme riski taşıyabilir.',
+    why: 'Neden?',
+  },
+  whyClean: {
+    eyebrow: 'Bu seçim neden var',
+    title: 'Reklam, hak ve vicdan',
+    intro:
+      'mihrab, sade izlemenin ne anlama geldiğini gizlemez. Bu sayfa dengeyi açık dille anlatır. Hukuki tavsiye değildir ve dinî bir hüküm de değildir.',
+    technicalTitle: '“Sade” tam olarak ne yapar?',
+    technicalBody:
+      'Sade izleme, videonun medya akışlarını doğrudan çözer ve mihrab’ın kendi oynatıcısında oynatır. YouTube izleme sayfası yok, YouTube arayüzü yok, reklam isteği yok. Kalite ve altyazılar uygulama içinde yönetilir.',
+    legalTitle: 'Kurallar ne diyor?',
+    legalBody:
+      'YouTube Kullanım Şartları, içeriğe nasıl erişilebileceğini sınırlar ve hizmetin izin verdiği durumlar dışında indirmeyi yasaklar. Kurallar, uygulama ve kişisel kullanım istisnaları ülkeye göre değişir. mihrab hangisinin sana uygulandığını söyleyemez; bu sayfa hukuki tavsiye değildir.',
+    religiousTitle: 'Bir vicdan meselesi',
+    religiousBody:
+      'Kimi insanlar reklamsız izlemeyi yalnızca teknik bir tercih olarak görür. Kimileri ise bunu, içerik üreticisinin emeğinden kazanma hakkı meselesi olarak görür. mihrab taraf tutmaz. Kendi başına fetva veya dinî hüküm yayımlamaz.',
+    scholarNote:
+      'Dinî bir cevap arıyorsan, güvendiğin ehil bir ilim adamına sor. İzinleriyle ve kaynak gösterilerek alıntılanan ilim adamı metinleri ileride buraya eklenebilir. mihrab böyle bir hükmü kendisi yazmaz.',
+    sourcesTitle: 'Birincil kaynaklar',
+    sourceTerms: 'YouTube Kullanım Şartları',
+    sourceCreators: 'YouTube İçerik Üreticileri',
+    sourceHow: 'YouTube nasıl çalışır',
+    footer: 'Bu seçimi bir sonraki videoda yeniden değiştirebilirsin.',
+    back: 'Videoya dön',
   },
   player: {
     region: 'Video oynatıcı',

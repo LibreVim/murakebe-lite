@@ -1,12 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Info, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
+import { AdPlayer } from '@/components/AdPlayer';
 import { DownloadButton } from '@/components/DownloadButton';
 import { GirihPattern } from '@/components/GirihPattern';
 import { Notice } from '@/components/Notice';
+import { PlaybackChoice } from '@/components/PlaybackChoice';
 import { Player } from '@/components/Player';
 import { SearchBar } from '@/components/SearchBar';
 import { ShareButton } from '@/components/ShareButton';
@@ -21,11 +23,23 @@ import { searchTarget } from '@/lib/links';
 import { isNative } from '@/lib/native';
 import { cn } from '@/lib/utils';
 
+type PlaybackMode = 'ask' | 'clean' | 'ads';
+
 export function WatchPage() {
   const { t } = useTranslation();
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const [descriptionOpen, setDescriptionOpen] = useState(false);
+  const [mode, setMode] = useState<PlaybackMode>('ask');
+  const [adFallback, setAdFallback] = useState(false);
+
+  // The same page component handles every video; a new id gets a new question.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset on navigation
+  useEffect(() => {
+    setMode('ask');
+    setAdFallback(false);
+    setDescriptionOpen(false);
+  }, [id]);
 
   const videoQuery = useQuery({
     queryKey: ['video', id],
@@ -38,9 +52,9 @@ export function WatchPage() {
   const streamQuery = useQuery({
     queryKey: ['stream', id],
     queryFn: () => api.stream(id),
-    // Wait for metadata first so an unavailable video does not trigger a
-    // second, expensive yt-dlp lookup.
-    enabled: videoQuery.isSuccess,
+    // Clean playback is the only mode that needs extracted streams. Asking
+    // first also avoids a second, expensive lookup for a missing video.
+    enabled: videoQuery.isSuccess && mode === 'clean',
     staleTime: 30 * 60 * 1000,
     retry: shouldRetry,
   });
@@ -110,7 +124,56 @@ export function WatchPage() {
                 />
               ) : null}
 
-              {video && streamQuery.data ? (
+              {adFallback && mode === 'clean' ? (
+                <div className="mb-3 flex items-start gap-2 rounded-[10px] border border-gold/25 bg-gold/[0.06] px-3 py-2.5">
+                  <Info
+                    size={14}
+                    strokeWidth={1.8}
+                    className="mt-0.5 shrink-0 text-gold/80"
+                    aria-hidden="true"
+                  />
+                  <p className="flex-1 text-[11.5px] leading-relaxed text-muted">
+                    {t('watch.adFallback')}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setAdFallback(false)}
+                    aria-label={t('watch.dismiss')}
+                    title={t('watch.dismiss')}
+                    className="grid h-5 w-5 shrink-0 place-items-center rounded-full text-faint transition-colors hover:bg-surface hover:text-fg"
+                  >
+                    <X size={12} strokeWidth={2} aria-hidden="true" />
+                  </button>
+                </div>
+              ) : null}
+
+              {mode === 'ask' ? (
+                video ? (
+                  <PlaybackChoice
+                    thumbnail={video.thumbnail}
+                    title={video.title}
+                    onClean={() => setMode('clean')}
+                    onAds={() => setMode('ads')}
+                  />
+                ) : (
+                  <div className="relative aspect-video w-full overflow-hidden rounded-[14px] border border-gold/25 bg-black">
+                    <StarLoader
+                      label={t('watch.preparing')}
+                      size={34}
+                      className="absolute inset-0 m-auto h-fit"
+                    />
+                  </div>
+                )
+              ) : mode === 'ads' && video ? (
+                <AdPlayer
+                  key={`ads-${video.id}`}
+                  video={video}
+                  onFallback={() => {
+                    setAdFallback(true);
+                    setMode('clean');
+                  }}
+                />
+              ) : video && streamQuery.data ? (
                 <Player key={video.id} video={video} stream={streamQuery.data} />
               ) : streamQuery.isError ? (
                 <div className="relative flex aspect-video w-full flex-col items-center justify-center gap-4 rounded-[14px] border border-gold/25 bg-black px-6 text-center">
@@ -143,6 +206,23 @@ export function WatchPage() {
                   />
                 </div>
               )}
+
+              {mode !== 'ask' && video ? (
+                <div className="mt-2.5 flex flex-wrap items-center justify-end gap-2 text-[10.5px] tracking-wide text-faint">
+                  <span>{mode === 'clean' ? t('watch.cleanMode') : t('watch.adMode')}</span>
+                  <span aria-hidden="true">·</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAdFallback(false);
+                      setMode(mode === 'clean' ? 'ads' : 'clean');
+                    }}
+                    className="font-medium text-gold/80 underline decoration-gold/30 underline-offset-2 transition-colors hover:text-gold-bright"
+                  >
+                    {mode === 'clean' ? t('watch.switchToAds') : t('watch.switchToClean')}
+                  </button>
+                </div>
+              ) : null}
             </div>
 
             <section className="mt-6 sm:mt-8">
@@ -197,7 +277,7 @@ export function WatchPage() {
 
                     <div className="ml-auto flex items-center gap-2">
                       <ShareButton id={video.id} title={video.title} />
-                      {!isNative() ? (
+                      {mode === 'clean' && !isNative() ? (
                         <DownloadButton
                           id={video.id}
                           qualities={

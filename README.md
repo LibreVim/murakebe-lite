@@ -7,14 +7,28 @@ no comments, no autoplay.
 
 ## Status
 
-Desktop v1 is complete: video and channel search, channel pages, watch, adaptive DASH
-playback with manual quality selection, MP4 downloads, light/dark themes, and a
-keyboard-friendly interface. The Android app shares the same React UI inside Capacitor and
-runs its own extraction server on device with NewPipeExtractor, so it works without a PC.
+Desktop v1 is complete: video and channel search, channel pages with videos and
+playlists, playlist pages, watch, adaptive DASH playback with manual quality selection,
+MP4 downloads with live progress, light/dark themes, and a keyboard-friendly interface.
+The Android app shares the same React UI inside Capacitor and runs its own extraction
+server on device with NewPipeExtractor, so it works without a PC.
 
 The web client is bilingual (English and Turkish) and ships a settings page for language,
-theme and the default playback quality. Watch history and the clean/ad playback choice
-are next.
+theme and the default playback quality. Local watch history with auto-resume, sharing,
+and opening pasted YouTube/Shorts links are in place. Every video open starts with the
+clean / ad-supported choice; see below.
+
+## Playback choice
+
+Each video asks **Sade izle / Reklamlı izle** before it plays, and the answer is never
+remembered. Clean playback uses mihrab's own player and no ads. Ad-supported playback
+embeds YouTube's own player and hides mihrab's quality, subtitle and download controls;
+if the embed cannot play, the app falls back to clean playback and says so.
+
+The clean option states that it may put the creator's rights at risk. The "Why?" page
+(`/why-clean`) explains the technical, legal and conscientious trade-off in plain
+language. It publishes no fatwa and no religious ruling; any scholar-provided text must
+be added with permission and attribution.
 
 ## Languages
 

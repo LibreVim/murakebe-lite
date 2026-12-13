@@ -121,6 +121,46 @@ export const en = {
     goneTitle: 'This video is no longer here.',
     goneMessage: 'It may be private, removed, or blocked in your region.',
     loadErrorTitle: 'Could not load this video.',
+    adFallback: 'Ads could not play here, so clean playback was opened instead.',
+    dismiss: 'Dismiss',
+    cleanMode: 'Clean playback',
+    adMode: 'With ads',
+    switchToClean: 'Switch to clean playback',
+    switchToAds: 'Watch with ads instead',
+  },
+  playback: {
+    eyebrow: 'Before you watch',
+    title: 'How do you want to watch?',
+    message: 'Nothing is remembered. Every video asks again.',
+    clean: 'Watch clean',
+    cleanHint: 'mihrab’s own player. No ads, no YouTube interface.',
+    ads: 'Watch with ads',
+    adsHint: 'YouTube’s player. Ad revenue can reach the creator.',
+    riskNote: 'Clean playback may put the creator’s rights at risk.',
+    why: 'Why?',
+  },
+  whyClean: {
+    eyebrow: 'Why this choice',
+    title: 'Ads, rights, and conscience',
+    intro:
+      'mihrab does not hide what clean playback means. This page explains the trade-off plainly. It is not legal advice, and it is not a religious ruling.',
+    technicalTitle: 'What “clean” actually does',
+    technicalBody:
+      'Clean playback resolves the video’s media streams and plays them in mihrab’s own player. No YouTube watch page, no YouTube interface, and no ad request. Quality and subtitles are handled inside the app.',
+    legalTitle: 'What the rules say',
+    legalBody:
+      'YouTube’s Terms of Service limit how content may be accessed and forbid downloading except where the service allows it. Rules, enforcement, and personal-use exceptions differ by country. mihrab cannot tell you what applies to you; this page is not legal advice.',
+    religiousTitle: 'A matter of conscience',
+    religiousBody:
+      'Some people treat ad-free viewing as a purely technical choice. Others see it as a question of the creator’s right to earn from their work. mihrab takes no side. It publishes no fatwa and no religious ruling of its own.',
+    scholarNote:
+      'If you want a religious answer, ask a qualified scholar you trust. Scholar-provided text, quoted with permission and attribution, can be added here later. mihrab will not write such a ruling itself.',
+    sourcesTitle: 'Primary sources',
+    sourceTerms: 'YouTube Terms of Service',
+    sourceCreators: 'YouTube for Creators',
+    sourceHow: 'How YouTube works',
+    footer: 'You can change this choice the next time you open a video.',
+    back: 'Back to the video',
   },
   player: {
     region: 'Video player',

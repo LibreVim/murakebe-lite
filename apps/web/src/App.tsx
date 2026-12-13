@@ -7,6 +7,7 @@ import { PlaylistPage } from '@/pages/PlaylistPage';
 import { ResultsPage } from '@/pages/ResultsPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { WatchPage } from '@/pages/WatchPage';
+import { WhyCleanPage } from '@/pages/WhyCleanPage';
 
 export function App() {
   return (
@@ -17,6 +18,7 @@ export function App() {
       <Route path="/playlist/:id" element={<PlaylistPage />} />
       <Route path="/watch/:id" element={<WatchPage />} />
       <Route path="/history" element={<HistoryPage />} />
+      <Route path="/why-clean" element={<WhyCleanPage />} />
       <Route path="/settings" element={<SettingsPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
