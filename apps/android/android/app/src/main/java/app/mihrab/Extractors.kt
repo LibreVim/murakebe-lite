@@ -2,6 +2,10 @@ package app.mihrab
 
 import org.json.JSONArray
 import org.json.JSONObject
+import org.schabi.newpipe.extractor.InfoItem
+import org.schabi.newpipe.extractor.ListExtractor.InfoItemsPage
+import org.schabi.newpipe.extractor.MediaFormat
+import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.Image
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
@@ -9,38 +13,101 @@ import org.schabi.newpipe.extractor.channel.ChannelInfo
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
 import org.schabi.newpipe.extractor.channel.tabs.ChannelTabInfo
 import org.schabi.newpipe.extractor.channel.tabs.ChannelTabs
+import org.schabi.newpipe.extractor.linkhandler.ListLinkHandler
 import org.schabi.newpipe.extractor.localization.ContentCountry
 import org.schabi.newpipe.extractor.localization.Localization
+import org.schabi.newpipe.extractor.playlist.PlaylistInfo
+import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.search.SearchInfo
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.extractor.stream.SubtitlesStream
 import org.schabi.newpipe.extractor.stream.VideoStream
 import java.time.Duration
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 class StreamUnavailableException(message: String, val status: Int = 422) : Exception(message)
 
 class NotFoundException(message: String) : Exception(message)
 
+class InvalidContinuationException : Exception("This continuation is no longer valid")
+
 object Extractors {
     private const val CACHE_TTL_MS = 45L * 60 * 1000
+    private const val CONTINUATION_TTL_MS = 15L * 60 * 1000
     private const val WATCH_URL = "https://www.youtube.com/watch?v="
+    private const val USER_AGENT =
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36"
 
     private val VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")
     private val CHANNEL_ID = Regex("^[A-Za-z0-9_-]{10,64}$")
+    private val PLAYLIST_ID = Regex("^[A-Za-z0-9_-]{10,128}$")
     private val VIDEO_ID_IN_URL = Regex("(?:[?&]v=|youtu\\.be/|/shorts/|/embed/|/live/)([A-Za-z0-9_-]{11})")
     private val CHANNEL_ID_IN_URL = Regex("youtube\\.com/(?:channel|user|c)/([^/?#]+)")
+    private val PLAYLIST_ID_IN_URL = Regex("[?&]list=([A-Za-z0-9_-]+)")
+    private val SUBTITLE_LANGUAGE = Regex("^[A-Za-z0-9_-]{1,24}$")
 
     @Volatile
     private var initialized = false
 
     private val cache = ConcurrentHashMap<String, Resolved>()
     private val locks = ConcurrentHashMap<String, Any>()
+
+    /** Continuations live in memory only: the client sees an opaque token. */
+    private enum class Feed { SEARCH_VIDEOS, SEARCH_CHANNELS, CHANNEL_VIDEOS }
+
+    private data class Continuation(
+        val feed: Feed,
+        val page: Page,
+        val query: String? = null,
+        val handler: ListLinkHandler? = null,
+        val createdAt: Long = System.currentTimeMillis(),
+    )
+
+    private val continuations = object : LinkedHashMap<String, Continuation>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Continuation>): Boolean =
+            size > 300
+    }
+
+    private fun remember(
+        feed: Feed,
+        page: Page?,
+        query: String? = null,
+        handler: ListLinkHandler? = null,
+    ): String? {
+        if (page == null || !Page.isValid(page)) return null
+        val token = UUID.randomUUID().toString()
+        synchronized(continuations) {
+            continuations[token] = Continuation(feed, page, query, handler)
+        }
+        return token
+    }
+
+    private fun recall(token: String, feed: Feed): Continuation? {
+        synchronized(continuations) {
+            val entry = continuations[token] ?: return null
+            if (entry.feed != feed) return null
+            if (System.currentTimeMillis() - entry.createdAt > CONTINUATION_TTL_MS) {
+                continuations.remove(token)
+                return null
+            }
+            return entry
+        }
+    }
+
+    data class Subtitle(
+        val language: String,
+        val label: String,
+        val url: String,
+        val ext: String,
+        val automatic: Boolean,
+    )
 
     data class Track(
         val itag: String,
@@ -70,6 +137,7 @@ object Extractors {
         val video: List<Track>,
         val audio: Track?,
         val progressive: Progressive?,
+        val subtitles: List<Subtitle>,
         val expiresAt: Long,
     ) {
         fun findTrack(itag: String): Track? =
@@ -80,6 +148,10 @@ object Extractors {
 
     fun isChannelId(value: String): Boolean = CHANNEL_ID.matches(value)
 
+    fun isPlaylistId(value: String): Boolean = PLAYLIST_ID.matches(value)
+
+    fun isSubtitleLanguage(value: String): Boolean = SUBTITLE_LANGUAGE.matches(value)
+
     private fun ensureInitialized() {
         if (initialized) return
         synchronized(this) {
@@ -89,15 +161,24 @@ object Extractors {
         }
     }
 
-    fun search(query: String): JSONObject {
+    fun search(query: String, continuation: String? = null): JSONObject {
         ensureInitialized()
         val handler = ServiceList.YouTube.searchQHFactory.fromQuery(query, listOf("videos"), "")
-        val info = SearchInfo.getInfo(ServiceList.YouTube, handler)
+
+        val page: InfoItemsPage<InfoItem>
+        if (continuation == null) {
+            val info = SearchInfo.getInfo(ServiceList.YouTube, handler)
+            page = InfoItemsPage(info.relatedItems, info.nextPage, emptyList())
+        } else {
+            val saved = recall(continuation, Feed.SEARCH_VIDEOS)
+                ?: throw InvalidContinuationException()
+            page = SearchInfo.getMoreItems(ServiceList.YouTube, handler, saved.page)
+        }
 
         val results = JSONArray()
         val seen = LinkedHashSet<String>()
 
-        for (item in info.relatedItems) {
+        for (item in page.items) {
             if (item !is StreamInfoItem) continue
             val json = streamItemJson(item) ?: continue
             val id = json.getString("id")
@@ -106,18 +187,33 @@ object Extractors {
             if (seen.size >= 24) break
         }
 
-        return JSONObject().put("query", query).put("results", results)
+        return JSONObject()
+            .put("query", query)
+            .put("results", results)
+            .put(
+                "continuation",
+                remember(Feed.SEARCH_VIDEOS, page.nextPage, query) ?: JSONObject.NULL,
+            )
     }
 
-    fun searchChannels(query: String): JSONObject {
+    fun searchChannels(query: String, continuation: String? = null): JSONObject {
         ensureInitialized()
         val handler = ServiceList.YouTube.searchQHFactory.fromQuery(query, listOf("channels"), "")
-        val info = SearchInfo.getInfo(ServiceList.YouTube, handler)
+
+        val page: InfoItemsPage<InfoItem>
+        if (continuation == null) {
+            val info = SearchInfo.getInfo(ServiceList.YouTube, handler)
+            page = InfoItemsPage(info.relatedItems, info.nextPage, emptyList())
+        } else {
+            val saved = recall(continuation, Feed.SEARCH_CHANNELS)
+                ?: throw InvalidContinuationException()
+            page = SearchInfo.getMoreItems(ServiceList.YouTube, handler, saved.page)
+        }
 
         val results = JSONArray()
         val seen = LinkedHashSet<String>()
 
-        for (item in info.relatedItems) {
+        for (item in page.items) {
             if (item !is ChannelInfoItem) continue
             val id = channelId(item.url) ?: continue
             if (!seen.add(id)) continue
@@ -136,7 +232,13 @@ object Extractors {
             if (seen.size >= 20) break
         }
 
-        return JSONObject().put("query", query).put("results", results)
+        return JSONObject()
+            .put("query", query)
+            .put("results", results)
+            .put(
+                "continuation",
+                remember(Feed.SEARCH_CHANNELS, page.nextPage, query) ?: JSONObject.NULL,
+            )
     }
 
     fun channel(id: String): JSONObject {
@@ -151,13 +253,10 @@ object Extractors {
             .put("name", name)
             .put("avatar", avatar ?: JSONObject.NULL)
 
+        val videosTab = channelTabHandler(info, url, ChannelTabs.VIDEOS)
         val videos = JSONArray()
+        var videosContinuation: String? = null
         val seen = LinkedHashSet<String>()
-        val videosTab = info.tabs.orEmpty().firstOrNull {
-            it.contentFilters.contains(ChannelTabs.VIDEOS)
-        } ?: runCatching {
-            ServiceList.YouTube.channelTabLHFactory.fromUrl("$url/videos")
-        }.getOrNull()
 
         if (videosTab != null) {
             val tabInfo = runCatching {
@@ -172,6 +271,32 @@ object Extractors {
                 videos.put(json)
                 if (seen.size >= 40) break
             }
+
+            videosContinuation = remember(
+                Feed.CHANNEL_VIDEOS,
+                tabInfo?.nextPage,
+                handler = videosTab,
+            )
+        }
+
+        val playlists = JSONArray()
+        val playlistsTab = channelTabHandler(info, url, ChannelTabs.PLAYLISTS)
+        if (playlistsTab != null) {
+            val tabInfo = runCatching {
+                ChannelTabInfo.getInfo(ServiceList.YouTube, playlistsTab)
+            }.getOrNull()
+
+            for (item in tabInfo?.relatedItems.orEmpty()) {
+                if (item !is PlaylistInfoItem) continue
+                val playlistId = playlistId(item.url) ?: continue
+                playlists.put(
+                    JSONObject()
+                        .put("id", playlistId)
+                        .put("title", item.name?.takeIf { it.isNotBlank() } ?: "Untitled")
+                        .put("thumbnail", bestThumb(item.thumbnails) ?: JSONObject.NULL)
+                        .put("videoCountText", videosText(item.streamCount) ?: JSONObject.NULL),
+                )
+            }
         }
 
         return JSONObject()
@@ -184,6 +309,62 @@ object Extractors {
             .put("description", textOrNull(info.description) ?: JSONObject.NULL)
             .put("banner", bestThumb(info.banners) ?: JSONObject.NULL)
             .put("videos", videos)
+            .put("playlists", playlists)
+            .put("videosContinuation", videosContinuation ?: JSONObject.NULL)
+    }
+
+    fun channelVideos(id: String, continuation: String): JSONObject {
+        ensureInitialized()
+        val saved = recall(continuation, Feed.CHANNEL_VIDEOS)
+            ?: throw InvalidContinuationException()
+        val handler = saved.handler
+            ?: throw InvalidContinuationException()
+
+        val page = ChannelTabInfo.getMoreItems(ServiceList.YouTube, handler, saved.page)
+        val channelJson = JSONObject()
+            .put("id", id)
+            .put("name", "")
+            .put("avatar", JSONObject.NULL)
+
+        val videos = JSONArray()
+        val seen = LinkedHashSet<String>()
+        for (item in page.items) {
+            if (item !is StreamInfoItem) continue
+            val json = streamItemJson(item) ?: continue
+            if (!seen.add(json.getString("id"))) continue
+            videos.put(json)
+        }
+
+        return JSONObject()
+            .put("videos", videos)
+            .put(
+                "continuation",
+                remember(Feed.CHANNEL_VIDEOS, page.nextPage, handler = handler) ?: JSONObject.NULL,
+            )
+    }
+
+    private fun channelTabHandler(
+        info: ChannelInfo,
+        url: String,
+        filter: String,
+    ): ListLinkHandler? =
+        info.tabs.orEmpty().firstOrNull { it.contentFilters.contains(filter) }
+            ?: runCatching {
+                ServiceList.YouTube.channelTabLHFactory.fromUrl("$url/${tabPath(filter)}")
+            }.getOrNull()
+
+    private fun tabPath(filter: String): String = when (filter) {
+        ChannelTabs.PLAYLISTS -> "playlists"
+        ChannelTabs.SHORTS -> "shorts"
+        ChannelTabs.LIVESTREAMS -> "streams"
+        ChannelTabs.CHANNELS -> "channels"
+        ChannelTabs.ALBUMS -> "albums"
+        else -> "videos"
+    }
+
+    private fun playlistId(url: String?): String? {
+        if (url.isNullOrBlank()) return null
+        return PLAYLIST_ID_IN_URL.find(url)?.groupValues?.get(1)
     }
 
     private fun streamItemJson(item: StreamInfoItem, channel: JSONObject? = null): JSONObject? {
@@ -230,6 +411,40 @@ object Extractors {
             .put("live", info.streamType == StreamType.LIVE_STREAM)
     }
 
+    fun playlist(id: String): JSONObject {
+        ensureInitialized()
+        val info = PlaylistInfo.getInfo(
+            ServiceList.YouTube,
+            "https://www.youtube.com/playlist?list=$id",
+        )
+        val title = info.name?.takeIf { it.isNotBlank() }
+            ?: throw NotFoundException("This playlist is not available")
+
+        val videos = JSONArray()
+        val seen = LinkedHashSet<String>()
+        for (item in info.relatedItems.orEmpty()) {
+            if (item !is StreamInfoItem) continue
+            val json = streamItemJson(item) ?: continue
+            if (!seen.add(json.getString("id"))) continue
+            videos.put(json)
+            if (seen.size >= 200) break
+        }
+
+        return JSONObject()
+            .put("id", id)
+            .put("title", title)
+            .put("description", info.description?.content ?: JSONObject.NULL)
+            .put(
+                "channel",
+                channelJson(info.uploaderUrl, info.uploaderName, info.uploaderAvatars),
+            )
+            .put("thumbnail", bestThumb(info.thumbnails) ?: JSONObject.NULL)
+            .put("videoCountText", videosText(info.streamCount) ?: JSONObject.NULL)
+            .put("viewsText", JSONObject.NULL)
+            .put("updatedText", JSONObject.NULL)
+            .put("videos", videos)
+    }
+
     fun streamInfoJson(id: String): JSONObject {
         val resolved = resolve(id)
 
@@ -251,6 +466,7 @@ object Extractors {
                 .put("manifestUrl", "/api/stream/$id/manifest.mpd")
                 .put("maxHeight", maxHeight ?: JSONObject.NULL)
                 .put("qualities", qualities)
+                .put("subtitles", subtitlesJson(id, resolved))
         }
 
         val progressive =
@@ -262,6 +478,94 @@ object Extractors {
             .put("url", "/api/stream/$id/media?itag=${progressive.itag}")
             .put("mimeType", progressive.mimeType)
             .put("height", progressive.height ?: JSONObject.NULL)
+            .put("subtitles", subtitlesJson(id, resolved))
+    }
+
+    private fun subtitlesJson(id: String, resolved: Resolved): JSONArray {
+        val array = JSONArray()
+        for (track in resolved.subtitles) {
+            array.put(
+                JSONObject()
+                    .put("language", track.language)
+                    .put("label", track.label)
+                    .put("url", "/api/subtitles/$id/${track.language}")
+                    .put("automatic", track.automatic),
+            )
+        }
+        return array
+    }
+
+    fun subtitleVtt(id: String, language: String): String {
+        val resolved = resolve(id)
+        val track = resolved.subtitles.firstOrNull { it.language.equals(language, true) }
+            ?: throw NotFoundException("This subtitle track is not available")
+
+        val request = okhttp3.Request.Builder()
+            .url(track.url)
+            .header("User-Agent", USER_AGENT)
+            .header("Accept-Encoding", "identity")
+            .build()
+
+        var upstream = Http.mediaClient.newCall(request).execute()
+        if (upstream.code == 403 || upstream.code == 410) {
+            upstream.close()
+            invalidate(id)
+            upstream = Http.mediaClient.newCall(request).execute()
+        }
+
+        upstream.use { response ->
+            if (!response.isSuccessful) {
+                throw StreamUnavailableException("Caption origin returned ${response.code}", 502)
+            }
+            val body = response.body.string()
+            val normalized = if (body.trimStart().startsWith("WEBVTT")) {
+                body
+            } else {
+                json3ToVtt(body)
+                    ?: throw StreamUnavailableException("Caption track could not be read", 502)
+            }
+            return normalized
+        }
+    }
+
+    private fun json3ToVtt(body: String): String? {
+        val root = runCatching { JSONObject(body) }.getOrNull() ?: return null
+        val events = root.optJSONArray("events") ?: return null
+        val cues = StringBuilder()
+
+        for (index in 0 until events.length()) {
+            val event = events.optJSONObject(index) ?: continue
+            if (!event.has("tStartMs")) continue
+            val start = event.optLong("tStartMs")
+            val duration = event.optLong("dDurationMs", 2000).takeIf { it > 0 } ?: 2000
+            val segs = event.optJSONArray("segs") ?: continue
+
+            val text = buildString {
+                for (segmentIndex in 0 until segs.length()) {
+                    append(segs.optJSONObject(segmentIndex)?.optString("utf8").orEmpty())
+                }
+            }.replace(Regex("\\s+"), " ").trim()
+
+            if (text.isEmpty()) continue
+            val escaped = text
+                .replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+
+            cues.append(vttTime(start)).append(" --> ").append(vttTime(start + duration)).append('\n')
+            cues.append(escaped).append("\n\n")
+        }
+
+        return if (cues.isEmpty()) null else "WEBVTT\n\n$cues"
+    }
+
+    private fun vttTime(milliseconds: Long): String {
+        val total = milliseconds.coerceAtLeast(0)
+        val hours = total / 3_600_000
+        val minutes = (total % 3_600_000) / 60_000
+        val seconds = (total % 60_000) / 1000
+        val millis = total % 1000
+        return String.format(Locale.US, "%02d:%02d:%02d.%03d", hours, minutes, seconds, millis)
     }
 
     fun manifest(id: String): String {
@@ -391,8 +695,40 @@ ${representation(audio, "a${audio.itag}", id)}
             video = video,
             audio = audio,
             progressive = progressive,
+            subtitles = subtitleSources(info),
             expiresAt = System.currentTimeMillis() + CACHE_TTL_MS,
         )
+    }
+
+    /**
+     * Manual captions first, then automatic ones, and `vtt` before any other
+     * format so the browser can consume the track without conversion.
+     */
+    private fun subtitleSources(info: StreamInfo): List<Subtitle> {
+        val available = runCatching { info.subtitles }.getOrElse { emptyList() }
+
+        val byLanguage = LinkedHashMap<String, SubtitlesStream>()
+        for (stream in available) {
+            val language = stream.languageTag?.takeIf { it.isNotBlank() } ?: continue
+            if (language == "live_chat" || language.endsWith("-orig")) continue
+            if (!SUBTITLE_LANGUAGE.matches(language)) continue
+
+            val current = byLanguage[language]
+            if (current == null || (current.format != MediaFormat.VTT && stream.format == MediaFormat.VTT)) {
+                byLanguage[language] = stream
+            }
+        }
+
+        return byLanguage.map { (language, stream) ->
+            Subtitle(
+                language = language,
+                label = stream.displayLanguageName?.takeIf { it.isNotBlank() } ?: language,
+                url = stream.content.orEmpty(),
+                ext = stream.format?.suffix ?: "vtt",
+                automatic = stream.isAutoGenerated,
+            )
+        }.filter { it.url.isNotBlank() }
+            .sortedWith(compareBy({ it.automatic }, { it.label.lowercase(Locale.ROOT) }))
     }
 
     private fun videoTrack(stream: VideoStream): Track? {

@@ -33,11 +33,21 @@ class MihrabServer : NanoHTTPD("127.0.0.1", 0) {
                 segments == listOf("api", "channels") ->
                     withCors(channels(session))
 
+                segments.size == 4 && segments[0] == "api" && segments[1] == "channel" &&
+                    segments[3] == "videos" ->
+                    withCors(channelVideos(session, segments[2]))
+
                 segments.size == 3 && segments[0] == "api" && segments[1] == "channel" ->
                     withCors(channel(segments[2]))
 
+                segments.size == 3 && segments[0] == "api" && segments[1] == "playlist" ->
+                    withCors(playlist(segments[2]))
+
                 segments.size == 3 && segments[0] == "api" && segments[1] == "video" ->
                     withCors(video(segments[2]))
+
+                segments.size == 4 && segments[0] == "api" && segments[1] == "subtitles" ->
+                    subtitles(segments[2], segments[3])
 
                 segments.size == 3 && segments[0] == "api" && segments[1] == "stream" ->
                     withCors(streamInfo(segments[2]))
@@ -54,6 +64,14 @@ class MihrabServer : NanoHTTPD("127.0.0.1", 0) {
             }
         } catch (error: NotFoundException) {
             withCors(apiError(404, "not_found", error.message ?: "Not found"))
+        } catch (error: InvalidContinuationException) {
+            withCors(
+                apiError(
+                    400,
+                    "invalid_continuation",
+                    "This list has expired. Reload to start again.",
+                ),
+            )
         } catch (error: StreamUnavailableException) {
             withCors(apiError(error.status, "stream_unavailable", error.message ?: "Stream unavailable"))
         } catch (error: Exception) {
@@ -96,7 +114,9 @@ class MihrabServer : NanoHTTPD("127.0.0.1", 0) {
         }
 
         return try {
-            json(200, Extractors.search(query.take(200)))
+            json(200, Extractors.search(query.take(200), continuation(session)))
+        } catch (error: InvalidContinuationException) {
+            throw error
         } catch (error: Exception) {
             Log.w(TAG, "search failed", error)
             apiError(502, "search_failed", "Search is unavailable right now. Try again in a moment.")
@@ -110,10 +130,68 @@ class MihrabServer : NanoHTTPD("127.0.0.1", 0) {
         }
 
         return try {
-            json(200, Extractors.searchChannels(query.take(200)))
+            json(200, Extractors.searchChannels(query.take(200), continuation(session)))
+        } catch (error: InvalidContinuationException) {
+            throw error
         } catch (error: Exception) {
             Log.w(TAG, "channel search failed", error)
             apiError(502, "search_failed", "Channel search is unavailable right now. Try again in a moment.")
+        }
+    }
+
+    private fun continuation(session: IHTTPSession): String? =
+        session.parameters["continuation"]?.firstOrNull()?.trim()?.takeIf {
+            it.isNotEmpty() && it.length <= 128
+        }
+
+    private fun channelVideos(session: IHTTPSession, id: String): Response {
+        if (!Extractors.isChannelId(id)) {
+            return apiError(400, "invalid_request", "Invalid channel id")
+        }
+        val token = continuation(session)
+            ?: return apiError(400, "invalid_request", "Missing continuation")
+
+        return try {
+            json(200, Extractors.channelVideos(id, token))
+        } catch (error: InvalidContinuationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w(TAG, "channel videos failed for $id", error)
+            apiError(502, "channel_failed", "Could not load more videos. Try again in a moment.")
+        }
+    }
+
+    private fun playlist(id: String): Response {
+        if (!Extractors.isPlaylistId(id)) {
+            return apiError(400, "invalid_request", "Invalid playlist id")
+        }
+
+        return try {
+            json(200, Extractors.playlist(id))
+        } catch (error: NotFoundException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w(TAG, "playlist lookup failed for $id", error)
+            apiError(502, "playlist_failed", "Could not load this playlist. Try again in a moment.")
+        }
+    }
+
+    private fun subtitles(id: String, language: String): Response {
+        if (!Extractors.isVideoId(id) || !Extractors.isSubtitleLanguage(language)) {
+            return apiError(400, "invalid_request", "Invalid subtitle request")
+        }
+
+        return try {
+            val body = Extractors.subtitleVtt(id, language)
+            newFixedLengthResponse(status(200), VTT_MIME, body).also { response ->
+                response.addHeader("Cache-Control", "private, max-age=1800")
+                withCors(response)
+            }
+        } catch (error: NotFoundException) {
+            withCors(apiError(404, "not_found", "This subtitle track is not available"))
+        } catch (error: Exception) {
+            Log.w(TAG, "subtitle failed for $id/$language", error)
+            withCors(apiError(502, "subtitle_failed", "This subtitle track could not be loaded."))
         }
     }
 
@@ -320,6 +398,7 @@ class MihrabServer : NanoHTTPD("127.0.0.1", 0) {
         private const val VERSION = "0.1.0"
         private const val JSON_MIME = "application/json; charset=utf-8"
         private const val DASH_MIME = "application/dash+xml; charset=utf-8"
+        private const val VTT_MIME = "text/vtt; charset=utf-8"
 
         private val MEDIA_RETRY_DELAYS = longArrayOf(400, 1200)
         private val REFRESH_RETRY_DELAYS = longArrayOf(600, 1500, 3000, 5000)
