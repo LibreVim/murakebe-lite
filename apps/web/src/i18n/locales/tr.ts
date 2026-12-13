@@ -269,6 +269,8 @@ export const tr = {
     not_found: 'Bu içerik artık kullanılamıyor.',
     stream_unavailable:
       'Bu video hazırlanamadı. Gizli olabilir, kaldırılmış olabilir ya da engellenmiş olabilir.',
+    stream_blocked:
+      "YouTube bu ağdan bot doğrulaması istiyor. VPN'i veya proxy'yi kapatıp tekrar dene.",
     download_failed: 'İndirme hazırlanamadı.',
     playlist_failed: 'Bu oynatma listesi yüklenemedi. Birazdan tekrar dene.',
     load_more_failed: 'Devamı yüklenemedi. Tekrar dene.',

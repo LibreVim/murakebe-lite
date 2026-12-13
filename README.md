@@ -33,6 +33,15 @@ The clean option states that it may put the creator's rights at risk. The "Why?"
 language. It publishes no fatwa and no religious ruling; any scholar-provided text must
 be added with permission and attribution.
 
+## If a video does not start
+
+YouTube sometimes answers extraction with **"Sign in to confirm you're not a bot"**. This
+is not a broken link: YouTube treats many VPN, proxy and datacenter addresses as
+suspicious. Metadata still loads from the public watch page, and the player shows a
+specific message asking you to turn the VPN or proxy off and try again. Residential
+connections play normally. `yt-dlp` cookies are not bundled, so mihrab never needs a
+YouTube account.
+
 ## Downloads and tools
 
 Downloads are rendered on the desktop by `yt-dlp`: MP4 at a chosen height (up to 1080p)

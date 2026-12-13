@@ -222,15 +222,26 @@ function timeAgo(isoDate: string, lang: Language): string | null {
 export async function getVideo(id: string, lang: Language = 'en'): Promise<Video | null> {
   const yt = await getClient(lang);
 
-  let info: Awaited<ReturnType<Innertube['getInfo']>>;
   try {
-    info = await yt.getInfo(id);
+    const info = await yt.getInfo(id);
+    const video = videoFromInfo(id, lang, info);
+    if (video) return video;
   } catch (error) {
+    // YouTube sometimes answers with a player response that youtubei.js cannot
+    // parse (for example a bot-check page). The watch page still carries the
+    // title, channel and description, so fall through to that.
     const message = error instanceof Error ? error.message : String(error);
     if (/private|unavailable|not available|removed|404/i.test(message)) return null;
-    throw error;
   }
 
+  return getVideoFromWatchPage(id, lang);
+}
+
+function videoFromInfo(
+  id: string,
+  lang: Language,
+  info: Awaited<ReturnType<Innertube['getInfo']>>,
+): Video | null {
   const basic = info.basic_info;
   if (!basic.title) return null;
 
@@ -260,6 +271,204 @@ export async function getVideo(id: string, lang: Language = 'en'): Promise<Video
       text(info.primary_info?.relative_date) ??
       (basic.publish_date ? timeAgo(basic.publish_date, lang) : null),
     live: Boolean(basic.is_live),
+  };
+}
+
+type JsonObject = Record<string, unknown>;
+
+function object(value: unknown): JsonObject | null {
+  return value != null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as JsonObject)
+    : null;
+}
+
+function at(value: unknown, ...keys: string[]): unknown {
+  let current = value;
+  for (const key of keys) {
+    const next = object(current)?.[key];
+    if (next == null) return null;
+    current = next;
+  }
+  return current;
+}
+
+/** Reads `marker = { ... };` without assuming the JSON has no braces in strings. */
+function assignedJson(html: string, marker: string): JsonObject | null {
+  const markerIndex = html.indexOf(marker);
+  if (markerIndex < 0) return null;
+  const start = html.indexOf('{', markerIndex + marker.length);
+  if (start < 0) return null;
+
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let index = start; index < html.length; index += 1) {
+    const char = html[index];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') {
+      inString = true;
+    } else if (char === '{') {
+      depth += 1;
+    } else if (char === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        try {
+          return JSON.parse(html.slice(start, index + 1)) as JsonObject;
+        } catch {
+          return null;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function runsText(value: unknown): string | null {
+  const runs = at(value, 'runs');
+  if (Array.isArray(runs)) {
+    const joined = runs
+      .map((run) => text(object(run)?.text as TextLike))
+      .filter(Boolean)
+      .join('');
+    return joined.trim() || null;
+  }
+  return text(object(value)?.simpleText as TextLike) ?? text(object(value)?.content as TextLike);
+}
+
+/** Finds the first string value for a key anywhere in a small JSON tree. */
+function findString(value: unknown, key: string): string | null {
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = findString(item, key);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  const node = object(value);
+  if (!node) return null;
+
+  const direct = text(node[key] as TextLike);
+  if (direct) return direct;
+
+  for (const child of Object.values(node)) {
+    const found = findString(child, key);
+    if (found) return found;
+  }
+  return null;
+}
+
+/**
+ * Fallback metadata for when the player response is bot-checked or unparsable.
+ * It reads the same public watch page a browser would load, without trying to
+ * play it, so opening a video still works even when stream extraction is
+ * temporarily blocked.
+ */
+async function getVideoFromWatchPage(id: string, lang: Language): Promise<Video | null> {
+  const url = `https://www.youtube.com/watch?v=${encodeURIComponent(id)}&hl=${lang}`;
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      headers: {
+        'user-agent':
+          'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36',
+        'accept-language': lang === 'tr' ? 'tr-TR,tr;q=0.9,en;q=0.8' : 'en-US,en;q=0.9',
+        accept: 'text/html,application/xhtml+xml',
+      },
+      signal: AbortSignal.timeout(25_000),
+    });
+  } catch (error) {
+    console.warn('watch page request failed for', id, error);
+    throw error;
+  }
+
+  if (response.status === 404 || response.status === 410) return null;
+  if (!response.ok) return null;
+
+  const html = await response.text();
+  if (
+    /This video isn't available anymore|This video is unavailable|Video unavailable/i.test(html)
+  ) {
+    return null;
+  }
+
+  const data = assignedJson(html, 'ytInitialData');
+  const player = assignedJson(html, 'ytInitialPlayerResponse');
+  if (!data) return null;
+
+  const contents = at(
+    data,
+    'contents',
+    'twoColumnWatchNextResults',
+    'results',
+    'results',
+    'contents',
+  );
+  const items = Array.isArray(contents) ? contents : [];
+  const primary = object(items.map((item) => object(item)?.videoPrimaryInfoRenderer).find(Boolean));
+  const secondary = object(
+    items.map((item) => object(item)?.videoSecondaryInfoRenderer).find(Boolean),
+  );
+
+  const title =
+    runsText(primary?.title) ?? text(at(player, 'videoDetails', 'title') as TextLike) ?? null;
+  if (!title) return null;
+
+  const owner = object(at(secondary, 'owner', 'videoOwnerRenderer'));
+  const durationValue = at(player, 'videoDetails', 'lengthSeconds');
+  const durationSeconds =
+    typeof durationValue === 'string' && Number(durationValue) > 0
+      ? Number(durationValue)
+      : typeof durationValue === 'number' && durationValue > 0
+        ? durationValue
+        : null;
+
+  const views =
+    text(
+      at(primary, 'viewCount', 'videoViewCountRenderer', 'viewCount', 'simpleText') as TextLike,
+    ) ?? null;
+  const published =
+    text(at(primary, 'relativeDateText', 'simpleText') as TextLike) ??
+    text(at(primary, 'dateText', 'simpleText') as TextLike) ??
+    null;
+  const description =
+    text(at(secondary, 'attributedDescription', 'content') as TextLike) ??
+    runsText(at(secondary, 'description')) ??
+    '';
+
+  const thumbnails = at(owner, 'thumbnail', 'thumbnails');
+  const avatarFromThumbnails =
+    Array.isArray(thumbnails) && thumbnails.length > 0
+      ? normalizeUrl((thumbnails[thumbnails.length - 1] as ThumbnailLike)?.url ?? null)
+      : null;
+  const avatars = at(owner, 'avatarStack', 'avatarStackViewModel', 'avatars');
+  const avatar =
+    avatarFromThumbnails ??
+    (Array.isArray(avatars) && avatars.length > 0 ? findString(avatars[0], 'url') : null);
+
+  return {
+    id,
+    title,
+    description,
+    channel: {
+      id: findString(owner, 'browseId'),
+      name:
+        text(at(owner, 'attributedTitle', 'content') as TextLike) ??
+        runsText(owner?.title) ??
+        'Unknown',
+      avatar,
+    },
+    thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+    durationSeconds,
+    durationText: formatDuration(durationSeconds),
+    viewsText: views,
+    publishedText: published,
+    live: Boolean(at(primary, 'badges') && /LIVE/i.test(JSON.stringify(at(primary, 'badges')))),
   };
 }
 

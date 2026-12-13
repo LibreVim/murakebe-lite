@@ -435,7 +435,7 @@ app.get('/api/stream/:id', async (request, reply) => {
     request.log.warn({ err: error, id }, 'stream info failed');
     const status = error instanceof StreamUnavailableError ? error.statusCode : 502;
     return reply.code(status).send({
-      error: 'stream_unavailable',
+      error: error instanceof StreamUnavailableError ? error.code : 'stream_unavailable',
       message: error instanceof Error ? error.message : 'Could not prepare this video',
     });
   }

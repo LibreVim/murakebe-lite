@@ -12,11 +12,14 @@ const CACHE_TTL_MS = 45 * 60 * 1000;
 
 export class StreamUnavailableError extends Error {
   statusCode: number;
+  /** Stable code the web app can translate instead of showing English text. */
+  code: string;
 
-  constructor(message: string, statusCode = 422) {
+  constructor(message: string, statusCode = 422, code = 'stream_unavailable') {
     super(message);
     this.name = 'StreamUnavailableError';
     this.statusCode = statusCode;
+    this.code = code;
   }
 }
 
@@ -385,7 +388,17 @@ async function runYtDlp(id: string): Promise<YtInfo> {
         message,
       )
     ) {
-      throw new StreamUnavailableError('This video is not available', 404);
+      throw new StreamUnavailableError('This video is not available', 404, 'not_found');
+    }
+    // YouTube treats datacenter/VPN addresses as suspicious and asks for a
+    // sign-in it cannot complete without cookies. This is not a broken video,
+    // so tell the viewer what actually happened.
+    if (/sign in to confirm|not a bot/i.test(message)) {
+      throw new StreamUnavailableError(
+        'YouTube requires bot verification from this network',
+        503,
+        'stream_blocked',
+      );
     }
     throw new StreamUnavailableError(`Could not resolve this video (${message})`, 502);
   }

@@ -269,6 +269,8 @@ export const en = {
     video_failed: 'Could not load this video. Try again in a moment.',
     not_found: 'This item is no longer available.',
     stream_unavailable: 'This video could not be prepared. It may be private, removed, or blocked.',
+    stream_blocked:
+      'YouTube is asking this network for bot verification. Turn off the VPN or proxy and try again.',
     download_failed: 'The download could not be prepared.',
     playlist_failed: 'Could not load this playlist. Try again in a moment.',
     load_more_failed: 'Could not load more. Try again.',
