@@ -9,16 +9,17 @@ no comments, no autoplay.
 
 Desktop v1 is complete: video and channel search, channel pages with videos and
 playlists, playlist pages, watch, adaptive DASH playback with manual quality selection,
-subtitle tracks with language selection, MP4 downloads with live progress, light/dark
-themes, and a keyboard-friendly interface. Long lists grow through an explicit **Load
-more** button instead of infinite scroll: search results, channel search and a channel's
-video tab. The Android app shares the same React UI inside Capacitor and runs its own
-extraction server on device with NewPipeExtractor, so it works without a PC.
+subtitle tracks with language selection, MP4 and MP3 downloads with quality choice and
+live progress, light/dark themes, and a keyboard-friendly interface. Long lists grow
+through an explicit **Load more** button instead of infinite scroll: search results,
+channel search and a channel's video tab. The Android app shares the same React UI inside
+Capacitor and runs its own extraction server on device with NewPipeExtractor, so it works
+without a PC.
 
 The web client is bilingual (English and Turkish) and ships a settings page for language,
-theme and the default playback quality. Local watch history with auto-resume, sharing,
-and opening pasted YouTube/Shorts links are in place. Every video open starts with the
-clean / ad-supported choice; see below.
+theme, the default playback quality and the extraction tools. Local watch history with
+auto-resume, sharing, and opening pasted YouTube/Shorts links are in place. Every video
+open starts with the clean / ad-supported choice; see below.
 
 ## Playback choice
 
@@ -31,6 +32,17 @@ The clean option states that it may put the creator's rights at risk. The "Why?"
 (`/why-clean`) explains the technical, legal and conscientious trade-off in plain
 language. It publishes no fatwa and no religious ruling; any scholar-provided text must
 be added with permission and attribution.
+
+## Downloads and tools
+
+Downloads are rendered on the desktop by `yt-dlp`: MP4 at a chosen height (up to 1080p)
+and MP3 at 128, 192, 256 or 320 kbps. The browser streams the file with live progress and
+can cancel. MP3 needs `ffmpeg`; without it the MP4 path still works with a single
+progressive stream. Settings shows the current `yt-dlp` and `ffmpeg` status and offers a
+manual update.
+
+`yt-dlp` also updates itself 20 seconds after launch and then daily, because YouTube
+changes break extraction. Set `MIHRAB_AUTO_UPDATE=off` to disable that.
 
 ## Languages
 
@@ -51,7 +63,7 @@ without touching layout code.
 - Node.js 22+
 - pnpm 12+
 - `yt-dlp` on the PATH (desktop stream resolution and downloads)
-- `ffmpeg` (desktop downloads; skipped when unavailable)
+- `ffmpeg` (desktop merges and MP3 conversion; MP4 falls back to a single stream without it)
 - JDK 21 + Android SDK 37 (Android builds only)
 
 ## Development

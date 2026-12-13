@@ -166,6 +166,22 @@ export const HealthSchema = z.object({
 
 export type Health = z.infer<typeof HealthSchema>;
 
+export const ToolsSchema = z.object({
+  ytDlp: z.string().nullable(),
+  ffmpeg: z.boolean(),
+});
+
+export type Tools = z.infer<typeof ToolsSchema>;
+
+export const YtDlpUpdateSchema = z.object({
+  before: z.string().nullable(),
+  after: z.string().nullable(),
+  updated: z.boolean(),
+  message: z.string(),
+});
+
+export type YtDlpUpdate = z.infer<typeof YtDlpUpdateSchema>;
+
 export const ApiErrorSchema = z.object({
   error: z.string(),
   message: z.string(),

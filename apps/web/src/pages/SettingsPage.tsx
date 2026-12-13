@@ -1,4 +1,5 @@
-import { Moon, Sun } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Loader2, Moon, RefreshCw, Sun } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -9,6 +10,9 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useTheme } from '@/hooks/useTheme';
 import { LOCALES } from '@/i18n/registry';
 import { useLanguage } from '@/i18n/useLanguage';
+import { api } from '@/lib/api';
+import { translateError } from '@/lib/errors';
+import { isNative } from '@/lib/native';
 import { type DefaultQuality, QUALITY_OPTIONS, updateSettings, useSettings } from '@/lib/settings';
 import { cn } from '@/lib/utils';
 
@@ -63,10 +67,36 @@ export function SettingsPage() {
   const { language, languages, setLanguage } = useLanguage();
   const { theme, setTheme } = useTheme();
   const settings = useSettings();
+  const queryClient = useQueryClient();
+  const desktop = !isNative();
 
   useDocumentTitle(`${t('settings.title')} — mihrab`);
 
+  const toolsQuery = useQuery({
+    queryKey: ['tools'],
+    queryFn: () => api.tools(),
+    enabled: desktop,
+    staleTime: 60 * 1000,
+    retry: false,
+  });
+
+  const updateTools = useMutation({
+    mutationFn: () => api.updateYtDlp(),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tools'] }),
+  });
+
   const setQuality = (quality: DefaultQuality) => updateSettings({ defaultQuality: quality });
+
+  const tools = toolsQuery.data;
+  const updateStatus = updateTools.isPending
+    ? t('settings.updating')
+    : updateTools.error
+      ? translateError(t, updateTools.error)
+      : updateTools.data
+        ? updateTools.data.updated
+          ? t('settings.updateDone', { version: updateTools.data.after ?? '—' })
+          : t('settings.updateCurrent')
+        : null;
 
   return (
     <div className="relative flex min-h-svh flex-col">
@@ -133,6 +163,45 @@ export function SettingsPage() {
                 ))}
               </div>
             </Row>
+          </section>
+
+          <section className="border-t border-line py-5">
+            <p className="eyebrow mb-3">{t('settings.toolsSection')}</p>
+            <Row label={t('settings.ytDlpVersion')} description={t('settings.toolsDescription')}>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <span className="text-[12.5px] tabular-nums text-muted">
+                  {tools?.ytDlp ?? (toolsQuery.isLoading ? '…' : t('settings.ytDlpMissing'))}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => updateTools.mutate()}
+                  disabled={updateTools.isPending}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-gold/35 px-3 py-1.5 text-[11.5px] font-medium text-gold-bright transition-colors hover:bg-gold/10 hover:text-fg disabled:opacity-60"
+                >
+                  {updateTools.isPending ? (
+                    <Loader2
+                      size={12}
+                      strokeWidth={2}
+                      className="animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <RefreshCw size={12} strokeWidth={2} aria-hidden="true" />
+                  )}
+                  {updateTools.isPending ? t('settings.updating') : t('settings.update')}
+                </button>
+              </div>
+            </Row>
+            <Row label={t('settings.ffmpeg')}>
+              <span className="text-[12.5px] text-muted">
+                {tools?.ffmpeg ? t('settings.ffmpegReady') : t('settings.ffmpegMissing')}
+              </span>
+            </Row>
+            {updateStatus ? (
+              <p role="status" className="text-right text-[11px] leading-relaxed text-muted">
+                {updateStatus}
+              </p>
+            ) : null}
           </section>
 
           <section className="border-t border-line py-5">

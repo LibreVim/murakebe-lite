@@ -9,8 +9,11 @@ import { apiUrl } from '@/lib/native';
 import { cn, formatBytes } from '@/lib/utils';
 
 const FALLBACK_HEIGHTS = [1080, 720, 480, 360];
+const AUDIO_BITRATES = [320, 256, 192, 128];
 
 type Phase = 'idle' | 'preparing' | 'downloading' | 'error';
+
+type Choice = { kind: 'mp4'; height: number } | { kind: 'mp3'; bitrate: number };
 
 interface DownloadButtonProps {
   id: string;
@@ -31,11 +34,19 @@ function filenameFromDisposition(header: string | null): string | null {
   return plain?.[1] ?? null;
 }
 
+function downloadUrl(id: string, choice: Choice): string {
+  const params =
+    choice.kind === 'mp3'
+      ? `format=mp3&bitrate=${choice.bitrate}`
+      : `format=mp4&height=${choice.height}`;
+  return apiUrl(`/api/download/${encodeURIComponent(id)}?${params}`);
+}
+
 export function DownloadButton({ id, qualities }: DownloadButtonProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [phase, setPhase] = useState<Phase>('idle');
-  const [height, setHeight] = useState<number | null>(null);
+  const [choice, setChoice] = useState<Choice | null>(null);
   const [received, setReceived] = useState(0);
   const [total, setTotal] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
@@ -50,9 +61,15 @@ export function DownloadButton({ id, qualities }: DownloadButtonProps) {
     return unique.length > 0 ? unique : FALLBACK_HEIGHTS;
   }, [qualities]);
 
-  const best = heights[0] ?? 1080;
+  const best: Choice = { kind: 'mp4', height: heights[0] ?? 1080 };
+  const selected = choice ?? best;
   const percent = total > 0 ? Math.round((received / total) * 100) : null;
   const active = phase === 'preparing' || phase === 'downloading';
+
+  const label = (value: Choice) =>
+    value.kind === 'mp3'
+      ? t('download.audioLabel', { bitrate: value.bitrate })
+      : t('download.videoLabel', { height: value.height });
 
   useEffect(() => {
     if (!open) return;
@@ -70,7 +87,6 @@ export function DownloadButton({ id, qualities }: DownloadButtonProps) {
   const reset = () => {
     controllerRef.current = null;
     setPhase('idle');
-    setHeight(null);
     setReceived(0);
     setTotal(0);
     setMessage(null);
@@ -81,23 +97,21 @@ export function DownloadButton({ id, qualities }: DownloadButtonProps) {
     reset();
   };
 
-  const start = async (quality: number) => {
+  const start = async (next: Choice) => {
     setOpen(false);
     controllerRef.current?.abort();
 
     const controller = new AbortController();
     controllerRef.current = controller;
+    setChoice(next);
     setPhase('preparing');
-    setHeight(quality);
     setReceived(0);
     setTotal(0);
     setMessage(null);
 
     let response: Response;
     try {
-      response = await fetch(apiUrl(`/api/download/${encodeURIComponent(id)}?height=${quality}`), {
-        signal: controller.signal,
-      });
+      response = await fetch(downloadUrl(id, next), { signal: controller.signal });
     } catch {
       if (controller.signal.aborted) return;
       setPhase('error');
@@ -152,10 +166,13 @@ export function DownloadButton({ id, qualities }: DownloadButtonProps) {
       return;
     }
 
+    const fallbackName =
+      next.kind === 'mp3' ? `${id}-${next.bitrate}kbps.mp3` : `${id}-${next.height}p.mp4`;
     const filename =
-      filenameFromDisposition(response.headers.get('content-disposition')) ??
-      `${id}-${quality}p.mp4`;
-    const blob = new Blob(chunks as BlobPart[], { type: 'video/mp4' });
+      filenameFromDisposition(response.headers.get('content-disposition')) ?? fallbackName;
+    const blob = new Blob(chunks as BlobPart[], {
+      type: next.kind === 'mp3' ? 'audio/mpeg' : 'video/mp4',
+    });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
@@ -173,7 +190,7 @@ export function DownloadButton({ id, qualities }: DownloadButtonProps) {
       cancel();
       return;
     }
-    void start(height ?? best);
+    void start(selected);
   };
 
   return (
@@ -185,7 +202,7 @@ export function DownloadButton({ id, qualities }: DownloadButtonProps) {
           phase === 'error'
             ? t('download.again')
             : phase === 'downloading'
-              ? t('download.downloading', { height: height ?? best })
+              ? t('download.downloading', { quality: label(selected) })
               : t('download.download')
         }
         className="flex min-w-[92px] items-center justify-center gap-2 rounded-l-full border border-r-0 border-gold/35 px-3.5 py-2 text-[12px] font-medium text-gold-bright transition-colors hover:bg-gold/10 hover:text-fg sm:min-w-0 sm:px-4"
@@ -198,13 +215,15 @@ export function DownloadButton({ id, qualities }: DownloadButtonProps) {
         />
         <span className="whitespace-nowrap">
           {phase === 'preparing'
-            ? t('download.preparing', { height: height ?? best })
+            ? t('download.preparing', { quality: label(selected) })
             : phase === 'downloading'
               ? `${percent ?? 0}%`
               : t('download.download')}
         </span>
         {phase === 'idle' ? (
-          <span className="hidden text-[10.5px] text-gold/60 sm:inline">{best}p</span>
+          <span className="hidden text-[10.5px] text-gold/60 sm:inline">
+            {selected.kind === 'mp3' ? 'MP3' : `${selected.height}p`}
+          </span>
         ) : null}
       </button>
 
@@ -228,26 +247,46 @@ export function DownloadButton({ id, qualities }: DownloadButtonProps) {
         <div
           role="menu"
           aria-label={t('download.chooseQuality')}
-          className="absolute right-0 top-full z-40 mt-2 w-40 overflow-hidden rounded-xl border border-line-strong bg-bg/95 py-1 shadow-[var(--shadow)] backdrop-blur"
+          className="absolute right-0 top-full z-40 mt-2 w-48 overflow-hidden rounded-xl border border-line-strong bg-bg/95 py-1 shadow-[var(--shadow)] backdrop-blur"
         >
           <p className="px-3 py-1.5 text-[9px] font-medium uppercase tracking-[0.2em] text-faint">
-            {t('download.menuTitle')}
+            {t('download.videoGroup')}
           </p>
-          {heights.map((quality, index) => (
+          {heights.map((height, index) => (
             <button
-              key={quality}
+              key={`v-${height}`}
               type="button"
               role="menuitemradio"
-              aria-checked={height === quality}
-              onClick={() => void start(quality)}
+              aria-checked={choice?.kind === 'mp4' && choice.height === height}
+              onClick={() => void start({ kind: 'mp4', height })}
               className="flex w-full items-center justify-between px-3 py-2 text-left text-[12px] text-muted transition-colors hover:bg-surface/70 hover:text-fg"
             >
-              <span>{quality}p</span>
+              <span>{height}p</span>
               {index === 0 ? (
                 <span className="text-[9.5px] uppercase tracking-wide text-gold/65">
                   {t('download.best')}
                 </span>
-              ) : height === quality && active ? (
+              ) : choice?.kind === 'mp4' && choice.height === height && active ? (
+                <Check size={13} strokeWidth={2.2} className="text-gold" aria-hidden="true" />
+              ) : null}
+            </button>
+          ))}
+
+          <div className="my-1 h-px bg-line" />
+          <p className="px-3 py-1.5 text-[9px] font-medium uppercase tracking-[0.2em] text-faint">
+            {t('download.audioGroup')}
+          </p>
+          {AUDIO_BITRATES.map((bitrate) => (
+            <button
+              key={`a-${bitrate}`}
+              type="button"
+              role="menuitemradio"
+              aria-checked={choice?.kind === 'mp3' && choice.bitrate === bitrate}
+              onClick={() => void start({ kind: 'mp3', bitrate })}
+              className="flex w-full items-center justify-between px-3 py-2 text-left text-[12px] text-muted transition-colors hover:bg-surface/70 hover:text-fg"
+            >
+              <span>{t('download.bitrate', { bitrate })}</span>
+              {choice?.kind === 'mp3' && choice.bitrate === bitrate && active ? (
                 <Check size={13} strokeWidth={2.2} className="text-gold" aria-hidden="true" />
               ) : null}
             </button>
@@ -263,7 +302,7 @@ export function DownloadButton({ id, qualities }: DownloadButtonProps) {
         >
           <div className="flex items-center justify-between gap-2">
             <p className="text-[11px] font-medium text-fg">
-              {phase === 'error' ? t('download.failed') : `${height ?? best}p MP4`}
+              {phase === 'error' ? t('download.failed') : label(selected)}
             </p>
             <button
               type="button"
@@ -283,7 +322,7 @@ export function DownloadButton({ id, qualities }: DownloadButtonProps) {
               </p>
               <button
                 type="button"
-                onClick={() => void start(height ?? best)}
+                onClick={() => void start(selected)}
                 className="mt-2.5 w-full rounded-full border border-gold/35 px-3 py-1.5 text-[11px] font-medium text-gold-bright transition-colors hover:bg-gold/10 hover:text-fg"
               >
                 {t('download.again')}
@@ -303,7 +342,7 @@ export function DownloadButton({ id, qualities }: DownloadButtonProps) {
               </div>
               <p className="mt-1.5 text-[10px] tabular-nums leading-relaxed text-faint">
                 {phase === 'preparing'
-                  ? t('download.preparing', { height: height ?? best })
+                  ? t('download.preparing', { quality: label(selected) })
                   : total > 0
                     ? `${t('download.received', {
                         received: formatBytes(received),

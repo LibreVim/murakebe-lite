@@ -12,16 +12,30 @@ const YTDLP = process.env.YTDLP_PATH ?? 'yt-dlp';
 const FFMPEG = process.env.FFMPEG_PATH ?? 'ffmpeg';
 const DOWNLOAD_TIMEOUT_MS = 30 * 60 * 1000;
 
+export type DownloadKind = 'mp4' | 'mp3';
+
+export const AUDIO_BITRATES = [320, 256, 192, 128] as const;
+
+export interface DownloadRequest {
+  kind: DownloadKind;
+  /** MP4 only. */
+  height?: number;
+  /** MP3 only, in kbps. */
+  bitrate?: number;
+}
+
 export interface PreparedDownload {
   path: string;
   filename: string;
   size: number;
+  kind: DownloadKind;
+  mimeType: string;
   cleanup: () => Promise<void>;
 }
 
 let ffmpegAvailable: Promise<boolean> | null = null;
 
-function hasFfmpeg(): Promise<boolean> {
+export function hasFfmpeg(): Promise<boolean> {
   ffmpegAvailable ??= execFileAsync(FFMPEG, ['-version'], { timeout: 10_000 })
     .then(() => true)
     .catch(() => false);
@@ -34,34 +48,73 @@ export function normalizeDownloadHeight(value: unknown): number {
   return Math.min(1080, Math.max(144, Math.round(parsed)));
 }
 
-export async function prepareDownload(id: string, height: number): Promise<PreparedDownload> {
+export function normalizeAudioBitrate(value: unknown): number {
+  const parsed = typeof value === 'string' ? Number.parseInt(value, 10) : Number(value);
+  if (!Number.isFinite(parsed)) return 192;
+  return AUDIO_BITRATES.reduce((closest, bitrate) =>
+    Math.abs(bitrate - parsed) < Math.abs(closest - parsed) ? bitrate : closest,
+  );
+}
+
+function downloadArgs(dir: string, id: string, request: DownloadRequest, merge: boolean): string[] {
+  const output = join(dir, '%(title).120B [%(id)s].%(ext)s');
+  const common = [
+    '--no-playlist',
+    '--no-warnings',
+    '--no-progress',
+    '--socket-timeout',
+    '20',
+    '--retries',
+    '2',
+  ];
+
+  if (request.kind === 'mp3') {
+    return [
+      ...common,
+      '-f',
+      'ba/b',
+      '--extract-audio',
+      '--audio-format',
+      'mp3',
+      '--audio-quality',
+      `${normalizeAudioBitrate(request.bitrate)}K`,
+      '-o',
+      output,
+      `https://www.youtube.com/watch?v=${id}`,
+    ];
+  }
+
+  const height = normalizeDownloadHeight(request.height);
+  const format = merge
+    ? `bv*[height<=${height}][ext=mp4][vcodec^=avc1]+ba[ext=m4a]/b[height<=${height}][ext=mp4]/b`
+    : `b[height<=${Math.min(height, 720)}][ext=mp4]/b`;
+
+  return [
+    ...common,
+    ...(merge ? ['--merge-output-format', 'mp4'] : []),
+    '-f',
+    format,
+    '-o',
+    output,
+    `https://www.youtube.com/watch?v=${id}`,
+  ];
+}
+
+export async function prepareDownload(
+  id: string,
+  request: DownloadRequest,
+): Promise<PreparedDownload> {
   const dir = await mkdtemp(join(tmpdir(), 'mihrab-download-'));
   const cleanup = () => rm(dir, { recursive: true, force: true }).catch(() => undefined);
 
   try {
     const merge = await hasFfmpeg();
-    const format = merge
-      ? `bv*[height<=${height}][ext=mp4][vcodec^=avc1]+ba[ext=m4a]/b[height<=${height}][ext=mp4]/b`
-      : `b[height<=${Math.min(height, 720)}][ext=mp4]/b`;
-
-    const args = [
-      '--no-playlist',
-      '--no-warnings',
-      '--no-progress',
-      '--socket-timeout',
-      '20',
-      '--retries',
-      '2',
-      ...(merge ? ['--merge-output-format', 'mp4'] : []),
-      '-f',
-      format,
-      '-o',
-      join(dir, '%(title).120B [%(id)s].%(ext)s'),
-      `https://www.youtube.com/watch?v=${id}`,
-    ];
+    if (request.kind === 'mp3' && !merge) {
+      throw new StreamUnavailableError('MP3 downloads need ffmpeg on this machine', 503);
+    }
 
     try {
-      await execFileAsync(YTDLP, args, {
+      await execFileAsync(YTDLP, downloadArgs(dir, id, request, merge), {
         timeout: DOWNLOAD_TIMEOUT_MS,
         maxBuffer: 16 * 1024 * 1024,
         env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
@@ -82,7 +135,8 @@ export async function prepareDownload(id: string, height: number): Promise<Prepa
       throw new StreamUnavailableError('The download could not be prepared. Try again.', 502);
     }
 
-    const files = (await readdir(dir)).filter((name) => name.endsWith('.mp4'));
+    const extension = request.kind === 'mp3' ? '.mp3' : '.mp4';
+    const files = (await readdir(dir)).filter((name) => name.endsWith(extension));
     const filename = files[0];
     if (!filename) {
       throw new StreamUnavailableError('The download could not be prepared. Try again.', 502);
@@ -98,6 +152,8 @@ export async function prepareDownload(id: string, height: number): Promise<Prepa
       path,
       filename: basename(filename),
       size,
+      kind: request.kind,
+      mimeType: request.kind === 'mp3' ? 'audio/mpeg' : 'video/mp4',
       cleanup,
     };
   } catch (error) {

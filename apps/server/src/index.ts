@@ -6,7 +6,12 @@ import cors from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
 import { type Language, LanguageSchema } from '@mihrab/shared';
 import Fastify from 'fastify';
-import { contentDisposition, normalizeDownloadHeight, prepareDownload } from './download.js';
+import {
+  contentDisposition,
+  normalizeAudioBitrate,
+  normalizeDownloadHeight,
+  prepareDownload,
+} from './download.js';
 import { InvalidContinuationError } from './pagination.js';
 import {
   getManifest,
@@ -16,6 +21,7 @@ import {
   proxyMedia,
   StreamUnavailableError,
 } from './stream.js';
+import { getToolStatus, scheduleYtDlpUpdate, updateYtDlp } from './tools.js';
 import {
   getChannel,
   getChannelVideos,
@@ -64,7 +70,7 @@ const app = Fastify({
 
 await app.register(cors, {
   origin: true,
-  methods: ['GET', 'HEAD', 'OPTIONS'],
+  methods: ['GET', 'HEAD', 'POST', 'OPTIONS'],
   exposedHeaders: ['Content-Length', 'Content-Range', 'Accept-Ranges', 'Content-Disposition'],
 });
 
@@ -213,26 +219,43 @@ app.get('/api/video/:id', async (request, reply) => {
   }
 });
 
+app.get('/api/tools', async () => getToolStatus());
+
+app.post('/api/tools/ytdlp/update', async (request, reply) => {
+  try {
+    return await updateYtDlp();
+  } catch (error) {
+    request.log.error({ err: error }, 'yt-dlp update failed');
+    return reply.code(502).send({
+      error: 'update_failed',
+      message: 'yt-dlp could not be updated on this machine.',
+    });
+  }
+});
+
 app.get('/api/download/:id', async (request, reply) => {
   const { id } = request.params as { id: string };
   if (!isVideoId(id)) {
     return reply.code(400).send({ error: 'invalid_request', message: 'Invalid video id' });
   }
 
-  const height = normalizeDownloadHeight((request.query as { height?: unknown }).height);
+  const query = request.query as { format?: unknown; height?: unknown; bitrate?: unknown };
+  const kind = query.format === 'mp3' ? 'mp3' : 'mp4';
+  const height = normalizeDownloadHeight(query.height);
+  const bitrate = normalizeAudioBitrate(query.bitrate);
 
   try {
-    const file = await prepareDownload(id, height);
+    const file = await prepareDownload(id, kind === 'mp3' ? { kind, bitrate } : { kind, height });
     reply.raw.on('close', () => void file.cleanup());
 
     return reply
-      .header('content-type', 'video/mp4')
+      .header('content-type', file.mimeType)
       .header('content-length', String(file.size))
       .header('content-disposition', contentDisposition(file.filename))
       .header('cache-control', 'no-store')
       .send(createReadStream(file.path));
   } catch (error) {
-    request.log.warn({ err: error, id, height }, 'download failed');
+    request.log.warn({ err: error, id, kind }, 'download failed');
     const status = error instanceof StreamUnavailableError ? error.statusCode : 502;
     return reply.code(status).send({
       error: 'download_failed',
@@ -365,6 +388,10 @@ if (existsSync(webDist)) {
 
 try {
   await app.listen({ host: HOST, port: PORT });
+  scheduleYtDlpUpdate({
+    info: (message) => app.log.info(message),
+    warn: (message, error) => app.log.warn({ err: error }, message),
+  });
 } catch (error) {
   app.log.error(error);
   process.exit(1);

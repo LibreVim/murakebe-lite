@@ -11,10 +11,14 @@ import {
   SearchResponseSchema,
   type StreamInfo,
   StreamInfoSchema,
+  type Tools,
+  ToolsSchema,
   type Video,
   type VideoPage,
   VideoPageSchema,
   VideoSchema,
+  type YtDlpUpdate,
+  YtDlpUpdateSchema,
 } from '@mihrab/shared';
 import type { ZodType } from 'zod';
 
@@ -39,10 +43,13 @@ function withLanguage(path: string): string {
   return `${path}${separator}lang=${encodeURIComponent(apiLanguage())}`;
 }
 
-async function request<T>(path: string, schema: ZodType<T>): Promise<T> {
+async function request<T>(path: string, schema: ZodType<T>, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(apiUrl(withLanguage(path)), { headers: { Accept: 'application/json' } });
+    response = await fetch(apiUrl(withLanguage(path)), {
+      ...init,
+      headers: { Accept: 'application/json', ...init?.headers },
+    });
   } catch {
     throw new ApiError('network', 0, 'network');
   }
@@ -108,6 +115,11 @@ export const api = {
     request(`/api/stream/${encodeURIComponent(id)}`, StreamInfoSchema),
 
   health: (): Promise<Health> => request('/api/health', HealthSchema),
+
+  tools: (): Promise<Tools> => request('/api/tools', ToolsSchema),
+
+  updateYtDlp: (): Promise<YtDlpUpdate> =>
+    request('/api/tools/ytdlp/update', YtDlpUpdateSchema, { method: 'POST' }),
 };
 
 /** React Query retry policy: never retry a client error, retry server errors once. */
