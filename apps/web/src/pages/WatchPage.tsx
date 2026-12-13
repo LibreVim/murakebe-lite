@@ -20,7 +20,6 @@ import { ApiError, api, shouldRetry } from '@/lib/api';
 import { translateError } from '@/lib/errors';
 import { recordWatch } from '@/lib/history';
 import { searchTarget } from '@/lib/links';
-import { isNative } from '@/lib/native';
 import { cn } from '@/lib/utils';
 
 type PlaybackMode = 'ask' | 'clean' | 'ads';
@@ -277,7 +276,7 @@ export function WatchPage() {
 
                     <div className="ml-auto flex items-center gap-2">
                       <ShareButton id={video.id} title={video.title} />
-                      {mode === 'clean' && !isNative() ? (
+                      {mode === 'clean' ? (
                         <DownloadButton
                           id={video.id}
                           qualities={

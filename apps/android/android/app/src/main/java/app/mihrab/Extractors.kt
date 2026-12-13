@@ -144,6 +144,52 @@ object Extractors {
             video.firstOrNull { it.itag == itag } ?: audio?.takeIf { it.itag == itag }
     }
 
+    data class DownloadSource(
+        val title: String,
+        val videoUrl: String?,
+        val audioUrl: String?,
+        val progressiveUrl: String?,
+    )
+
+    fun downloadSource(id: String, height: Int, includeVideo: Boolean): DownloadSource {
+        val resolved = resolve(id)
+        val audio = resolved.audio
+
+        if (!includeVideo) {
+            val progressive = resolved.progressive
+            return DownloadSource(
+                title = resolved.title,
+                videoUrl = null,
+                audioUrl = audio?.url,
+                progressiveUrl = if (audio == null) progressive?.url else null,
+            )
+        }
+
+        val candidates = resolved.video.filter { it.height != null }
+        val chosen = candidates
+            .filter { (it.height ?: 0) <= height }
+            .maxByOrNull { it.height ?: 0 }
+            ?: candidates.minByOrNull { it.height ?: 0 }
+
+        if (chosen != null && audio != null) {
+            return DownloadSource(
+                title = resolved.title,
+                videoUrl = chosen.url,
+                audioUrl = audio.url,
+                progressiveUrl = null,
+            )
+        }
+
+        val progressive = resolved.progressive
+            ?: throw StreamUnavailableException("No downloadable stream was found for this video")
+        return DownloadSource(
+            title = resolved.title,
+            videoUrl = null,
+            audioUrl = null,
+            progressiveUrl = progressive.url,
+        )
+    }
+
     fun isVideoId(value: String): Boolean = VIDEO_ID.matches(value)
 
     fun isChannelId(value: String): Boolean = CHANNEL_ID.matches(value)

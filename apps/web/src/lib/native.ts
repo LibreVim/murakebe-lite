@@ -1,11 +1,37 @@
 import { App } from '@capacitor/app';
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor, type PluginListenerHandle, registerPlugin } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
 
 import type { Theme } from '@/hooks/useTheme';
 
+export interface NativeDownloadOptions {
+  id: string;
+  kind: 'mp4' | 'mp3';
+  height?: number;
+  bitrate?: number;
+}
+
+export interface NativeDownloadResult {
+  filename: string;
+  location: string;
+}
+
+export interface NativeDownloadProgress {
+  id: string;
+  kind: 'mp4' | 'mp3';
+  phase: 'preparing' | 'downloading' | 'converting';
+  received: number;
+  total: number;
+}
+
 interface MihrabBridge {
   start(): Promise<{ port: number; baseUrl: string }>;
+  download(options: NativeDownloadOptions): Promise<NativeDownloadResult>;
+  cancelDownload(): Promise<void>;
+  addListener(
+    eventName: 'downloadProgress',
+    listener: (progress: NativeDownloadProgress) => void,
+  ): Promise<PluginListenerHandle>;
 }
 
 const Mihrab = registerPlugin<MihrabBridge>('Mihrab');
@@ -14,6 +40,21 @@ let apiBase = '';
 
 export function isNative(): boolean {
   return Capacitor.isNativePlatform();
+}
+
+/** Hand a download to the on-device renderer (see AndroidDownloader.kt). */
+export function downloadNative(options: NativeDownloadOptions): Promise<NativeDownloadResult> {
+  return Mihrab.download(options);
+}
+
+export function cancelNativeDownload(): Promise<void> {
+  return Mihrab.cancelDownload();
+}
+
+export function onNativeDownloadProgress(
+  listener: (progress: NativeDownloadProgress) => void,
+): Promise<PluginListenerHandle> {
+  return Mihrab.addListener('downloadProgress', listener);
 }
 
 /** Prefix a same-origin desktop path with the on-device server when running natively. */

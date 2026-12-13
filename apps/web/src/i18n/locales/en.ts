@@ -207,6 +207,10 @@ export const en = {
     failed: 'The download failed.',
     received: '{{received}} of {{total}}',
     saving: 'Saving…',
+    converting: 'Converting…',
+    done: 'Saved',
+    doneShort: 'Saved',
+    savedTo: 'Saved to {{location}}',
   },
   settings: {
     eyebrow: 'Settings',

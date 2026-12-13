@@ -88,6 +88,12 @@ cd android
 
 The debug APK is written to `apps/android/android/app/build/outputs/apk/debug/app-debug.apk`.
 
+Downloads run on device too: NewPipeExtractor yields the streams, OkHttp fetches them,
+and FFmpegKit (the `audio` package with libmp3lame) merges video with audio or converts to
+MP3. Finished files land in `Downloads/Mihrab` on Android 10+; older releases use the
+app's external Downloads folder. The APK is larger (about 53 MB) because the FFmpeg
+libraries are bundled.
+
 For a release build, point Gradle at a keystore through environment variables:
 
 ```sh

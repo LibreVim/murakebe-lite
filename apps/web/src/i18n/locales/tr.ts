@@ -206,6 +206,10 @@ export const tr = {
     failed: 'İndirme başarısız oldu.',
     received: '{{total}} içinde {{received}}',
     saving: 'Kaydediliyor…',
+    converting: 'Dönüştürülüyor…',
+    done: 'Kaydedildi',
+    doneShort: 'Kaydedildi',
+    savedTo: '{{location}} konumuna kaydedildi',
   },
   settings: {
     eyebrow: 'Ayarlar',

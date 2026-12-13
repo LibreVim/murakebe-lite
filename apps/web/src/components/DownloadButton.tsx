@@ -5,13 +5,19 @@ import { useTranslation } from 'react-i18next';
 
 import { ApiError } from '@/lib/api';
 import { translateError } from '@/lib/errors';
-import { apiUrl } from '@/lib/native';
+import {
+  apiUrl,
+  cancelNativeDownload,
+  downloadNative,
+  isNative,
+  onNativeDownloadProgress,
+} from '@/lib/native';
 import { cn, formatBytes } from '@/lib/utils';
 
 const FALLBACK_HEIGHTS = [1080, 720, 480, 360];
 const AUDIO_BITRATES = [320, 256, 192, 128];
 
-type Phase = 'idle' | 'preparing' | 'downloading' | 'error';
+type Phase = 'idle' | 'preparing' | 'downloading' | 'saving' | 'done' | 'error';
 
 type Choice = { kind: 'mp4'; height: number } | { kind: 'mp3'; bitrate: number };
 
@@ -44,14 +50,17 @@ function downloadUrl(id: string, choice: Choice): string {
 
 export function DownloadButton({ id, qualities }: DownloadButtonProps) {
   const { t } = useTranslation();
+  const native = isNative();
   const [open, setOpen] = useState(false);
   const [phase, setPhase] = useState<Phase>('idle');
   const [choice, setChoice] = useState<Choice | null>(null);
   const [received, setReceived] = useState(0);
   const [total, setTotal] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
+  const [location, setLocation] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<AbortController | null>(null);
+  const runRef = useRef(0);
 
   const heights = useMemo(() => {
     const available = qualities
@@ -84,21 +93,81 @@ export function DownloadButton({ id, qualities }: DownloadButtonProps) {
     return () => controllerRef.current?.abort();
   }, []);
 
+  useEffect(() => {
+    if (!native) return;
+    let handle: { remove: () => Promise<void> } | undefined;
+    let mounted = true;
+
+    void onNativeDownloadProgress((progress) => {
+      if (progress.id !== id) return;
+      if (progress.phase === 'preparing') {
+        setPhase('preparing');
+        setReceived(0);
+        setTotal(0);
+      } else if (progress.phase === 'downloading') {
+        setPhase('downloading');
+        setReceived(progress.received);
+        setTotal(progress.total);
+      } else {
+        setPhase('saving');
+      }
+    }).then((listener) => {
+      if (mounted) handle = listener;
+      else void listener.remove();
+    });
+
+    return () => {
+      mounted = false;
+      void handle?.remove();
+    };
+  }, [id, native]);
+
   const reset = () => {
     controllerRef.current = null;
     setPhase('idle');
     setReceived(0);
     setTotal(0);
     setMessage(null);
+    setLocation(null);
   };
 
   const cancel = () => {
+    runRef.current += 1;
     controllerRef.current?.abort();
+    if (native) void cancelNativeDownload().catch(() => undefined);
     reset();
   };
 
   const start = async (next: Choice) => {
     setOpen(false);
+    const run = ++runRef.current;
+
+    if (native) {
+      setChoice(next);
+      setPhase('preparing');
+      setReceived(0);
+      setTotal(0);
+      setMessage(null);
+      setLocation(null);
+
+      try {
+        const result = await downloadNative({
+          id,
+          kind: next.kind,
+          ...(next.kind === 'mp4' ? { height: next.height } : { bitrate: next.bitrate }),
+        });
+        if (run !== runRef.current) return;
+        setPhase('done');
+        setMessage(result.filename);
+        setLocation(result.location);
+      } catch (error) {
+        if (run !== runRef.current) return;
+        setPhase('error');
+        setMessage(translateError(t, error));
+      }
+      return;
+    }
+
     controllerRef.current?.abort();
 
     const controller = new AbortController();
@@ -108,6 +177,7 @@ export function DownloadButton({ id, qualities }: DownloadButtonProps) {
     setReceived(0);
     setTotal(0);
     setMessage(null);
+    setLocation(null);
 
     let response: Response;
     try {
@@ -201,9 +271,11 @@ export function DownloadButton({ id, qualities }: DownloadButtonProps) {
         aria-label={
           phase === 'error'
             ? t('download.again')
-            : phase === 'downloading'
-              ? t('download.downloading', { quality: label(selected) })
-              : t('download.download')
+            : phase === 'done'
+              ? t('download.done')
+              : phase === 'downloading'
+                ? t('download.downloading', { quality: label(selected) })
+                : t('download.download')
         }
         className="flex min-w-[92px] items-center justify-center gap-2 rounded-l-full border border-r-0 border-gold/35 px-3.5 py-2 text-[12px] font-medium text-gold-bright transition-colors hover:bg-gold/10 hover:text-fg sm:min-w-0 sm:px-4"
       >
@@ -218,7 +290,9 @@ export function DownloadButton({ id, qualities }: DownloadButtonProps) {
             ? t('download.preparing', { quality: label(selected) })
             : phase === 'downloading'
               ? `${percent ?? 0}%`
-              : t('download.download')}
+              : phase === 'done'
+                ? t('download.doneShort')
+                : t('download.download')}
         </span>
         {phase === 'idle' ? (
           <span className="hidden text-[10.5px] text-gold/60 sm:inline">
@@ -302,7 +376,11 @@ export function DownloadButton({ id, qualities }: DownloadButtonProps) {
         >
           <div className="flex items-center justify-between gap-2">
             <p className="text-[11px] font-medium text-fg">
-              {phase === 'error' ? t('download.failed') : label(selected)}
+              {phase === 'error'
+                ? t('download.failed')
+                : phase === 'done'
+                  ? t('download.done')
+                  : label(selected)}
             </p>
             <button
               type="button"
@@ -328,10 +406,19 @@ export function DownloadButton({ id, qualities }: DownloadButtonProps) {
                 {t('download.again')}
               </button>
             </>
+          ) : phase === 'done' ? (
+            <>
+              <p className="mt-1.5 break-all text-[10.5px] leading-relaxed text-muted">{message}</p>
+              {location ? (
+                <p className="mt-1 break-all text-[10px] leading-relaxed text-faint">
+                  {t('download.savedTo', { location })}
+                </p>
+              ) : null}
+            </>
           ) : (
             <>
               <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-surface-2">
-                {phase === 'preparing' || percent == null ? (
+                {phase === 'preparing' || phase === 'saving' || percent == null ? (
                   <div className="animate-progress-indeterminate h-full w-1/3 rounded-full bg-gold/80" />
                 ) : (
                   <div
@@ -343,12 +430,14 @@ export function DownloadButton({ id, qualities }: DownloadButtonProps) {
               <p className="mt-1.5 text-[10px] tabular-nums leading-relaxed text-faint">
                 {phase === 'preparing'
                   ? t('download.preparing', { quality: label(selected) })
-                  : total > 0
-                    ? `${t('download.received', {
-                        received: formatBytes(received),
-                        total: formatBytes(total),
-                      })}${percent != null ? ` · ${percent}%` : ''}`
-                    : t('download.saving')}
+                  : phase === 'saving'
+                    ? t('download.converting')
+                    : total > 0
+                      ? `${t('download.received', {
+                          received: formatBytes(received),
+                          total: formatBytes(total),
+                        })}${percent != null ? ` · ${percent}%` : ''}`
+                      : t('download.saving')}
               </p>
             </>
           )}
