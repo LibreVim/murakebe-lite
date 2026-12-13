@@ -1,5 +1,6 @@
 package app.mihrab
 
+import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import org.schabi.newpipe.extractor.InfoItem
@@ -378,9 +379,116 @@ object Extractors {
             .put("banner", bestThumb(info.banners) ?: JSONObject.NULL)
             .put("videos", videos)
             .put("shorts", shorts)
-            .put("posts", JSONArray())
+            .put("posts", runCatching { communityPosts(id) }.getOrElse { JSONArray() })
             .put("playlists", playlists)
             .put("videosContinuation", videosContinuation ?: JSONObject.NULL)
+    }
+
+    /**
+     * Community posts are not exposed by NewPipeExtractor, so read the public
+     * channel `/posts` page and pick its server-rendered post cards.
+     */
+    private fun communityPosts(channelId: String, limit: Int = 12): JSONArray {
+        val posts = JSONArray()
+        val html = runCatching {
+            val request = Request.Builder()
+                .url("https://www.youtube.com/channel/$channelId/posts")
+                .header("User-Agent", USER_AGENT)
+                .header("Accept-Language", "en-US,en;q=0.9")
+                .get()
+                .build()
+            Http.client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use null
+                response.body.string()
+            }
+        }.getOrNull() ?: return posts
+
+        val marker = "var ytInitialData = "
+        val start = html.indexOf(marker)
+        if (start < 0) return posts
+        val end = html.indexOf(";</script>", start)
+        if (end < 0) return posts
+
+        val root = runCatching {
+            JSONObject(html.substring(start + marker.length, end))
+        }.getOrNull() ?: return posts
+
+        collectPosts(root, posts, limit)
+        return posts
+    }
+
+    private fun collectPosts(node: Any?, out: JSONArray, limit: Int) {
+        if (out.length() >= limit) return
+        when (node) {
+            is JSONObject -> {
+                node.optJSONObject("backstagePostRenderer")?.let { post ->
+                    postJson(post)?.let { out.put(it) }
+                }
+                val keys = node.keys()
+                while (keys.hasNext() && out.length() < limit) {
+                    collectPosts(node.opt(keys.next()), out, limit)
+                }
+            }
+
+            is JSONArray -> {
+                var index = 0
+                while (index < node.length() && out.length() < limit) {
+                    collectPosts(node.opt(index), out, limit)
+                    index++
+                }
+            }
+        }
+    }
+
+    private fun postJson(post: JSONObject): JSONObject? {
+        val id = post.optString("postId").takeIf { it.isNotBlank() } ?: return null
+        val text = textOf(post.optJSONObject("contentText"))
+        val thumbnail = firstThumbnail(post.opt("backstageAttachment"))
+        if (text.isNullOrBlank() && thumbnail == null) return null
+
+        return JSONObject()
+            .put("id", id)
+            .put("text", text.orEmpty())
+            .put("publishedText", textOf(post.optJSONObject("publishedTimeText")) ?: JSONObject.NULL)
+            .put("likesText", textOf(post.optJSONObject("voteCount")) ?: JSONObject.NULL)
+            .put("thumbnail", thumbnail ?: JSONObject.NULL)
+    }
+
+    private fun textOf(node: JSONObject?): String? {
+        if (node == null) return null
+        node.optString("simpleText").takeIf { it.isNotBlank() }?.let { return it }
+        val runs = node.optJSONArray("runs") ?: return null
+        val builder = StringBuilder()
+        for (index in 0 until runs.length()) {
+            builder.append(runs.optJSONObject(index)?.optString("text").orEmpty())
+        }
+        return builder.toString().trim().takeIf { it.isNotEmpty() }
+    }
+
+    /** Finds the first image URL inside an attachment, skipping the author avatar. */
+    private fun firstThumbnail(node: Any?): String? {
+        when (node) {
+            is JSONObject -> {
+                val thumbs = node.optJSONArray("thumbnails")
+                if (thumbs != null && thumbs.length() > 0) {
+                    thumbs.optJSONObject(thumbs.length() - 1)
+                        ?.optString("url")
+                        ?.takeIf { it.startsWith("http") }
+                        ?.let { return it }
+                }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    firstThumbnail(node.opt(keys.next()))?.let { return it }
+                }
+            }
+
+            is JSONArray -> {
+                for (index in 0 until node.length()) {
+                    firstThumbnail(node.opt(index))?.let { return it }
+                }
+            }
+        }
+        return null
     }
 
     fun channelVideos(id: String, continuation: String): JSONObject {
