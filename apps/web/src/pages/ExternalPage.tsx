@@ -120,7 +120,7 @@ export function ExternalPage() {
                   title={platform}
                   allow="encrypted-media; fullscreen; picture-in-picture"
                   allowFullScreen
-                  className="mx-auto block max-h-[78svh] w-full max-w-[420px] border-0"
+                  className="mx-auto block h-[78svh] max-h-[720px] w-full max-w-[420px] border-0"
                 />
               </div>
               <p className="mt-5 flex items-start gap-2 text-[12px] leading-relaxed text-muted">

@@ -18,8 +18,8 @@ without a PC.
 
 The web client is bilingual (English and Turkish) and ships a settings page for language,
 theme, the default playback quality and the extraction tools. Local watch history with
-auto-resume, sharing, and opening pasted YouTube/Shorts links are in place. Every video
-open starts with the clean / ad-supported choice; see below.
+auto-resume, sharing, and opening pasted YouTube/Shorts, TikTok and Instagram links are in
+place. Every video open starts with the clean / ad-supported choice; see below.
 
 ## Playback choice
 
