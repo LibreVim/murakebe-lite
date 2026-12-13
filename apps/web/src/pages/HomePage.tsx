@@ -8,6 +8,7 @@ import { SearchBar } from '@/components/SearchBar';
 import { SiteHeader } from '@/components/SiteHeader';
 import { StarMark } from '@/components/StarMark';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { searchTarget } from '@/lib/links';
 
 export function HomePage() {
   const { t } = useTranslation();
@@ -21,7 +22,7 @@ export function HomePage() {
   const suggestions = [t('home.suggestion1'), t('home.suggestion2'), t('home.suggestion3')];
 
   const search = (query: string) => {
-    navigate(`/results?q=${encodeURIComponent(query)}`);
+    navigate(searchTarget(query));
   };
 
   return (
@@ -54,7 +55,11 @@ export function HomePage() {
           <p className="tagline relative z-10 mt-5 text-center sm:mt-6">{t('app.tagline')}</p>
 
           <div className="relative z-10 mt-10 w-full sm:mt-12">
-            <SearchBar onSubmit={search} autoFocus={canAutoFocus} />
+            <SearchBar
+              onSubmit={search}
+              autoFocus={canAutoFocus}
+              placeholder={t('search.placeholderLink')}
+            />
           </div>
 
           <div className="relative z-10 mt-7 flex w-full flex-col items-center gap-3">

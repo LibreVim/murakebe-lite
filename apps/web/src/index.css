@@ -328,3 +328,16 @@
   transform-origin: 48px 48px;
   animation: mark-spin 6.5s linear infinite;
 }
+
+@keyframes progress-indeterminate {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+.animate-progress-indeterminate {
+  animation: progress-indeterminate 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}

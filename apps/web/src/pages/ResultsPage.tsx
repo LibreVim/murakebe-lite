@@ -14,6 +14,7 @@ import { VideoRow, VideoRowSkeleton } from '@/components/VideoRow';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { api, shouldRetry } from '@/lib/api';
 import { translateError } from '@/lib/errors';
+import { parseContentLink, searchTarget } from '@/lib/links';
 import { cn } from '@/lib/utils';
 
 const SKELETON_KEYS = ['one', 'two', 'three', 'four', 'five'];
@@ -59,6 +60,11 @@ export function ResultsPage() {
   }
 
   const runSearch = (next: string) => {
+    // A pasted link leaves search entirely.
+    if (parseContentLink(next)) {
+      navigate(searchTarget(next));
+      return;
+    }
     setParams(mode === 'channels' ? { q: next, type: 'channels' } : { q: next });
   };
 

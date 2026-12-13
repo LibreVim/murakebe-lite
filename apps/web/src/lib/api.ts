@@ -5,6 +5,8 @@ import {
   ChannelSearchResponseSchema,
   type Health,
   HealthSchema,
+  type Playlist,
+  PlaylistSchema,
   type SearchResponse,
   SearchResponseSchema,
   type StreamInfo,
@@ -78,6 +80,9 @@ export const api = {
 
   video: (id: string): Promise<Video> =>
     request(`/api/video/${encodeURIComponent(id)}`, VideoSchema),
+
+  playlist: (id: string): Promise<Playlist> =>
+    request(`/api/playlist/${encodeURIComponent(id)}`, PlaylistSchema),
 
   stream: (id: string): Promise<StreamInfo> =>
     request(`/api/stream/${encodeURIComponent(id)}`, StreamInfoSchema),

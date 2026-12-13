@@ -1,8 +1,11 @@
 import type {
+  Channel,
   ChannelPage,
+  ChannelPlaylist,
   ChannelSearchResponse,
   ChannelSummary,
   Language,
+  Playlist,
   SearchResponse,
   SearchResult,
   Video,
@@ -156,7 +159,7 @@ const LABELS: Record<Language, { subscriber: RegExp; video: RegExp; view: RegExp
     tr: {
       subscriber: /abone/i,
       video: /video/i,
-      view: /görüntülenme|izlenme/i,
+      view: /görüntülenme|görüntüleme|izlenme/i,
       date: /önce|yayınlandı|canlı/i,
     },
   };
@@ -264,8 +267,16 @@ interface LockupNode {
       metadata_rows?: Array<{ metadata_parts?: Array<{ text?: TextLike }> }>;
     } | null;
   } | null;
-  content_image?: { image?: ThumbnailLike[] } | null;
-  duration?: { seconds?: number; text?: string };
+  content_image?: {
+    /** Channel videos put the image here. */
+    image?: ThumbnailLike[];
+    /** Playlists and collection thumbnails nest it one level deeper. */
+    primary_thumbnail?: {
+      image?: ThumbnailLike[];
+      overlays?: Array<{ badges?: Array<{ text?: TextLike }> }>;
+    } | null;
+  } | null;
+  duration?: { seconds?: number; text?: string } | number;
 }
 
 function metaParts(row?: { metadata_parts?: Array<{ text?: TextLike }> }): string[] {
@@ -328,7 +339,22 @@ export async function searchChannels(
   return { query, results };
 }
 
-function lockupToResult(node: LockupNode, lang: Language): SearchResult | null {
+function lockupDurationSeconds(node: LockupNode): number | null {
+  const raw = node.duration;
+  const seconds = typeof raw === 'number' ? raw : raw?.seconds;
+  return typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? seconds : null;
+}
+
+function lockupThumbnail(node: LockupNode): string | null {
+  const image = node.content_image?.image ?? node.content_image?.primary_thumbnail?.image;
+  return normalizeUrl(image?.[0]?.url);
+}
+
+function lockupToResult(
+  node: LockupNode,
+  lang: Language,
+  fallbackChannel: Channel = { id: null, name: '', avatar: null },
+): SearchResult | null {
   const id = node.content_id;
   const title = text(node.metadata?.title);
   if (!id || !title) return null;
@@ -337,26 +363,40 @@ function lockupToResult(node: LockupNode, lang: Language): SearchResult | null {
     return null;
   }
 
-  const rows = metaRows(node);
-  const firstRow = rows[0] ?? [];
-  const seconds = node.duration?.seconds;
-  const durationSeconds =
-    typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? seconds : null;
-
+  // Playlist rows carry the author on one row and the stats on the next, so
+  // scan every row instead of trusting the first one.
+  const rows = metaRows(node).flat();
   const labels = LABELS[lang];
+  const durationSeconds = lockupDurationSeconds(node);
 
   return {
     id,
     title,
-    channel: { id: null, name: '', avatar: null },
-    thumbnail:
-      normalizeUrl(node.content_image?.image?.[0]?.url) ??
-      `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+    channel: fallbackChannel,
+    thumbnail: lockupThumbnail(node) ?? `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
     durationSeconds,
     durationText: durationSeconds != null ? formatDuration(durationSeconds) : null,
-    viewsText: firstRow.find((value) => labels.view.test(value)) ?? firstRow[0] ?? null,
-    publishedText: firstRow.find((value) => labels.date.test(value)) ?? null,
+    viewsText: rows.find((value) => labels.view.test(value)) ?? null,
+    publishedText: rows.find((value) => labels.date.test(value)) ?? null,
     live: false,
+  };
+}
+
+function toChannelPlaylist(node: LockupNode): ChannelPlaylist | null {
+  const id = node.content_id;
+  const title = text(node.metadata?.title);
+  if (!id || !title) return null;
+
+  const badge = node.content_image?.primary_thumbnail?.overlays
+    ?.flatMap((overlay) => overlay.badges ?? [])
+    .map((entry) => text(entry.text))
+    .find((value): value is string => value != null && /\d/.test(value));
+
+  return {
+    id,
+    title,
+    thumbnail: lockupThumbnail(node),
+    videoCountText: badge ?? null,
   };
 }
 
@@ -391,23 +431,6 @@ export async function getChannel(id: string, lang: Language = 'en'): Promise<Cha
   const subscribersText = stats.find((value) => labels.subscriber.test(value)) ?? stats[0] ?? null;
   const videosText = stats.find((value) => labels.video.test(value)) ?? null;
 
-  const videos: SearchResult[] = [];
-  try {
-    const feed = await channel.getVideos();
-    const seen = new Set<string>();
-
-    for (const item of feed.videos) {
-      const node = item as unknown as LockupNode;
-      const mapped = lockupToResult(node, lang);
-      if (!mapped || seen.has(mapped.id)) continue;
-      seen.add(mapped.id);
-      videos.push(mapped);
-      if (videos.length >= 40) break;
-    }
-  } catch (error) {
-    console.warn('Could not load channel videos for', id, error);
-  }
-
   const summary = {
     id,
     name,
@@ -421,11 +444,90 @@ export async function getChannel(id: string, lang: Language = 'en'): Promise<Cha
 
   const channelInfo = { id, name, avatar: summary.avatar };
 
+  // Videos and playlists are separate browse requests. Run them together and
+  // let either one fail without taking the whole channel down.
+  const [videosFeed, playlistsFeed] = await Promise.allSettled([
+    channel.getVideos(),
+    channel.getPlaylists(),
+  ]);
+
+  const videos: SearchResult[] = [];
+  if (videosFeed.status === 'fulfilled') {
+    const seen = new Set<string>();
+    for (const item of videosFeed.value.videos) {
+      const mapped = lockupToResult(item as unknown as LockupNode, lang, channelInfo);
+      if (!mapped || seen.has(mapped.id)) continue;
+      seen.add(mapped.id);
+      videos.push(mapped);
+      if (videos.length >= 40) break;
+    }
+  } else {
+    console.warn('Could not load channel videos for', id, videosFeed.reason);
+  }
+
+  const playlists: ChannelPlaylist[] = [];
+  if (playlistsFeed.status === 'fulfilled') {
+    const seen = new Set<string>();
+    for (const item of playlistsFeed.value.playlists) {
+      const mapped = toChannelPlaylist(item as unknown as LockupNode);
+      if (!mapped || seen.has(mapped.id)) continue;
+      seen.add(mapped.id);
+      playlists.push(mapped);
+      if (playlists.length >= 24) break;
+    }
+  } else {
+    console.warn('Could not load channel playlists for', id, playlistsFeed.reason);
+  }
+
+  return { ...summary, videos, playlists };
+}
+
+const PLAYLIST_ID = /^[A-Za-z0-9_-]{10,128}$/;
+
+export function isPlaylistId(value: string): boolean {
+  return PLAYLIST_ID.test(value);
+}
+
+export async function getPlaylist(id: string, lang: Language = 'en'): Promise<Playlist | null> {
+  const yt = await getClient(lang);
+
+  let playlist: Awaited<ReturnType<Innertube['getPlaylist']>>;
+  try {
+    playlist = await yt.getPlaylist(id);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (/private|unavailable|not found|does not exist|404/i.test(message)) return null;
+    throw error;
+  }
+
+  const info = playlist.info;
+  if (!info.title) return null;
+
+  const channel = {
+    id: info.author?.id ?? null,
+    name: text(info.author?.name) ?? '',
+    avatar: null,
+  };
+
+  const videos: SearchResult[] = [];
+  const seen = new Set<string>();
+  for (const item of playlist.videos) {
+    const mapped = lockupToResult(item as unknown as LockupNode, lang, channel);
+    if (!mapped || seen.has(mapped.id)) continue;
+    seen.add(mapped.id);
+    videos.push(mapped);
+    if (videos.length >= 200) break;
+  }
+
   return {
-    ...summary,
-    videos: videos.map((video) => ({
-      ...video,
-      channel: video.channel.name === '' ? channelInfo : video.channel,
-    })),
+    id,
+    title: info.title,
+    description: info.description ?? null,
+    channel,
+    thumbnail: bestThumbnail(info.thumbnails),
+    videoCountText: text(info.total_items),
+    viewsText: text(info.views),
+    updatedText: text(info.last_updated),
+    videos,
   };
 }

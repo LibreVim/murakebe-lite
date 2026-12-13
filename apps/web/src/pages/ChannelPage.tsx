@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { ChannelRowSkeleton } from '@/components/ChannelRow';
 import { GirihPattern } from '@/components/GirihPattern';
 import { Notice } from '@/components/Notice';
+import { PlaylistCard } from '@/components/PlaylistCard';
 import { SearchBar } from '@/components/SearchBar';
 import { SiteHeader } from '@/components/SiteHeader';
 import { StarMark } from '@/components/StarMark';
@@ -13,13 +14,18 @@ import { VideoRow } from '@/components/VideoRow';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { api, shouldRetry } from '@/lib/api';
 import { translateError } from '@/lib/errors';
+import { searchTarget } from '@/lib/links';
+import { cn } from '@/lib/utils';
 
 const SKELETON_KEYS = ['one', 'two', 'three', 'four', 'five'];
+
+type ChannelTab = 'videos' | 'playlists';
 
 export function ChannelPage() {
   const { t } = useTranslation();
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const [tab, setTab] = useState<ChannelTab>('videos');
 
   const channelQuery = useQuery({
     queryKey: ['channel', id],
@@ -38,8 +44,25 @@ export function ChannelPage() {
   }, [id]);
 
   const runSearch = (query: string) => {
-    navigate(`/results?q=${encodeURIComponent(query)}`);
+    navigate(searchTarget(query));
   };
+
+  const tabs: Array<{ value: ChannelTab; label: string; count: number }> = [
+    {
+      value: 'videos',
+      label: t('channel.videos'),
+      count: channelQuery.data?.videos.length ?? 0,
+    },
+    {
+      value: 'playlists',
+      label: t('channel.playlists'),
+      count: channelQuery.data?.playlists.length ?? 0,
+    },
+  ];
+
+  // Some channels (and the on-device server before it supports playlists) send
+  // none. Do not offer an empty tab.
+  const showTabs = (channel?.playlists.length ?? 0) > 0;
 
   return (
     <div className="relative flex min-h-svh flex-col">
@@ -122,11 +145,42 @@ export function ChannelPage() {
               ) : null}
             </header>
 
-            <div className="flex items-baseline justify-between pb-4 pt-9">
-              <p className="eyebrow">{t('channel.videos')}</p>
-              <p className="text-[11px] tabular-nums tracking-wide text-faint">
-                {t('channel.videoCount', { count: channel.videos.length })}
-              </p>
+            <div className="flex flex-wrap items-end justify-between gap-3 pb-4 pt-9">
+              {showTabs ? (
+                <div
+                  role="tablist"
+                  aria-label={t('channel.eyebrow')}
+                  className="inline-flex rounded-full border border-line bg-surface/55 p-0.5"
+                >
+                  {tabs.map((item) => (
+                    <button
+                      key={item.value}
+                      type="button"
+                      role="tab"
+                      aria-selected={tab === item.value}
+                      onClick={() => setTab(item.value)}
+                      className={cn(
+                        'flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11.5px] font-medium tracking-wide transition-colors duration-200',
+                        tab === item.value
+                          ? 'bg-gold/90 text-[#0b0f14]'
+                          : 'text-muted hover:text-fg',
+                      )}
+                    >
+                      {item.label}
+                      <span
+                        className={cn(
+                          'text-[10px] tabular-nums',
+                          tab === item.value ? 'text-[#0b0f14]/65' : 'text-faint',
+                        )}
+                      >
+                        {item.count}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="eyebrow">{t('channel.videos')}</p>
+              )}
             </div>
 
             <div className="relative h-px w-full bg-line">
@@ -136,7 +190,20 @@ export function ChannelPage() {
               />
             </div>
 
-            {channel.videos.length === 0 ? (
+            {tab === 'playlists' && channel.playlists.length > 0 ? (
+              <>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-6 py-6 sm:grid-cols-3 sm:gap-x-5">
+                  {channel.playlists.map((playlist) => (
+                    <PlaylistCard key={playlist.id} playlist={playlist} />
+                  ))}
+                </div>
+                <div className="flex items-center justify-center gap-3 py-10 text-[9px] font-medium uppercase tracking-[0.26em] text-faint/75">
+                  <StarMark size={4} className="text-gold/45" />
+                  <span>{t('channel.playlistCount', { count: channel.playlists.length })}</span>
+                  <StarMark size={4} className="text-gold/45" />
+                </div>
+              </>
+            ) : channel.videos.length === 0 ? (
               <Notice
                 eyebrow={t('channel.emptyEyebrow')}
                 title={t('channel.emptyTitle')}

@@ -6,6 +6,7 @@ import {
   Minimize,
   Pause,
   Play,
+  RotateCcw,
   SlidersHorizontal,
   Volume2,
   VolumeX,
@@ -23,6 +24,7 @@ import { useTranslation } from 'react-i18next';
 
 import { MihrabMark } from '@/components/MihrabMark';
 import { StarLoader } from '@/components/StarLoader';
+import { resumePosition, saveProgress } from '@/lib/history';
 import { apiUrl } from '@/lib/native';
 import { useSettings } from '@/lib/settings';
 import { cn, formatClock, isEditableTarget } from '@/lib/utils';
@@ -65,6 +67,19 @@ export function Player({ video, stream }: PlayerProps) {
   const defaultQualityRef = useRef(settings.defaultQuality);
   defaultQualityRef.current = settings.defaultQuality;
 
+  // Read once per video (the page remounts the player with a key).
+  const [resumeFrom] = useState(() => resumePosition(video.id));
+  const [showResume, setShowResume] = useState(() => resumeFrom != null);
+  const resumeTarget = useRef<number | null>(resumeFrom);
+  const resumeApplied = useRef(false);
+
+  const currentRef = useRef(0);
+  const durationRef = useRef(video.durationSeconds ?? 0);
+  currentRef.current = current;
+  durationRef.current = duration;
+  // Opening a video and leaving again must not wipe a saved resume position.
+  const startedRef = useRef(false);
+
   const progress = duration > 0 ? Math.min(1, current / duration) : 0;
   const bufferedRatio = duration > 0 ? Math.min(1, buffered / duration) : 0;
   const qualities = stream.mode === 'dash' ? (stream.qualities ?? []) : [];
@@ -93,6 +108,13 @@ export function Player({ video, stream }: PlayerProps) {
     setQuality(defaultQualityRef.current);
   }, [stream]);
 
+  // The resume notice is a hint, not a modal: it steps aside on its own.
+  useEffect(() => {
+    if (!showResume) return;
+    const timer = window.setTimeout(() => setShowResume(false), 8000);
+    return () => window.clearTimeout(timer);
+  }, [showResume]);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: attempt forces a fresh player on reload
   useEffect(() => {
     const element = videoRef.current;
@@ -103,6 +125,7 @@ export function Player({ video, stream }: PlayerProps) {
     setEnded(false);
     setCurrent(0);
     setBuffered(0);
+    resumeApplied.current = false;
 
     if (stream.mode === 'progressive') {
       element.src = apiUrl(stream.url);
@@ -201,6 +224,25 @@ export function Player({ video, stream }: PlayerProps) {
       }
     };
 
+    const applyResume = () => {
+      if (resumeApplied.current) return;
+      const target = resumeTarget.current;
+      if (target == null) return;
+      if (!Number.isFinite(element.duration) || element.duration <= 0) return;
+      resumeApplied.current = true;
+      const position = Math.min(target, Math.max(0, element.duration - 1));
+      element.currentTime = position;
+      setCurrent(position);
+    };
+
+    const persist = () => {
+      if (Number.isFinite(element.duration) && element.duration > 0) {
+        saveProgress(video.id, element.currentTime, element.duration);
+      }
+    };
+
+    let lastSaved = Date.now();
+
     const syncBuffered = () => {
       const ranges = element.buffered;
       if (ranges.length > 0) {
@@ -209,6 +251,7 @@ export function Player({ video, stream }: PlayerProps) {
     };
 
     const onPlay = () => {
+      startedRef.current = true;
       setPlaying(true);
       setEnded(false);
       revealControls();
@@ -217,10 +260,18 @@ export function Player({ video, stream }: PlayerProps) {
       setPlaying(false);
       setControlsVisible(true);
       clearHideTimer();
+      persist();
     };
     const onTimeUpdate = () => {
       setCurrent(element.currentTime);
       syncBuffered();
+      if (!element.paused) {
+        const now = Date.now();
+        if (now - lastSaved >= 5000) {
+          lastSaved = now;
+          persist();
+        }
+      }
     };
     const onWaiting = () => setWaiting(true);
     const onPlaying = () => {
@@ -229,12 +280,18 @@ export function Player({ video, stream }: PlayerProps) {
     const onCanPlay = () => {
       setWaiting(false);
       syncDuration();
+      applyResume();
     };
     const onEnded = () => {
       setEnded(true);
       setPlaying(false);
       setControlsVisible(true);
       clearHideTimer();
+      // A finished video starts from the top next time.
+      if (Number.isFinite(element.duration) && element.duration > 0) {
+        saveProgress(video.id, element.duration, element.duration);
+      }
+      setShowResume(false);
     };
     const onVolume = () => {
       setVolume(element.volume);
@@ -248,6 +305,7 @@ export function Player({ video, stream }: PlayerProps) {
     };
 
     element.addEventListener('loadedmetadata', syncDuration);
+    element.addEventListener('loadedmetadata', applyResume);
     element.addEventListener('durationchange', syncDuration);
     element.addEventListener('progress', syncBuffered);
     element.addEventListener('play', onPlay);
@@ -262,6 +320,7 @@ export function Player({ video, stream }: PlayerProps) {
 
     return () => {
       element.removeEventListener('loadedmetadata', syncDuration);
+      element.removeEventListener('loadedmetadata', applyResume);
       element.removeEventListener('durationchange', syncDuration);
       element.removeEventListener('progress', syncBuffered);
       element.removeEventListener('play', onPlay);
@@ -274,7 +333,7 @@ export function Player({ video, stream }: PlayerProps) {
       element.removeEventListener('volumechange', onVolume);
       element.removeEventListener('error', onError);
     };
-  }, [clearHideTimer, revealControls, stream.mode, t]);
+  }, [clearHideTimer, revealControls, stream.mode, t, video.id]);
 
   useEffect(() => {
     const onChange = () => setFullscreen(Boolean(document.fullscreenElement));
@@ -297,6 +356,37 @@ export function Player({ video, stream }: PlayerProps) {
       if (clickTimer.current != null) window.clearTimeout(clickTimer.current);
     };
   }, [clearHideTimer]);
+
+  // Leaving the page, backgrounding the app, or switching tabs must not lose
+  // the last few seconds before the next periodic save.
+  useEffect(() => {
+    const save = () => {
+      if (!startedRef.current) return;
+      if (durationRef.current > 0) {
+        saveProgress(video.id, currentRef.current, durationRef.current);
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') save();
+    };
+
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      save();
+    };
+  }, [video.id]);
+
+  const restart = useCallback(() => {
+    const element = videoRef.current;
+    resumeTarget.current = null;
+    resumeApplied.current = true;
+    if (element) element.currentTime = 0;
+    setCurrent(0);
+    setEnded(false);
+    setShowResume(false);
+    saveProgress(video.id, 0, duration > 0 ? duration : null);
+  }, [duration, video.id]);
 
   const togglePlay = useCallback(() => {
     const element = videoRef.current;
@@ -506,6 +596,22 @@ export function Player({ video, stream }: PlayerProps) {
             className="drop-shadow-[0_12px_44px_rgb(0_0_0/0.65)] transition-[filter] duration-300 group-hover/play:drop-shadow-[0_0_36px_rgb(201_164_92/0.35)] sm:h-[86px] sm:w-[86px]"
           />
         </button>
+      ) : null}
+
+      {showResume && !error ? (
+        <div className="absolute left-2.5 top-2.5 z-20 flex max-w-[calc(100%-1.25rem)] items-center gap-2 rounded-full border border-gold/30 bg-black/70 px-3 py-1.5 text-[11px] text-white/85 backdrop-blur sm:left-3.5 sm:top-3.5">
+          <RotateCcw size={12} className="shrink-0 text-gold-bright" aria-hidden="true" />
+          <span className="truncate">
+            {t('player.resumeNotice', { time: formatClock(resumeFrom ?? 0) })}
+          </span>
+          <button
+            type="button"
+            onClick={restart}
+            className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[10.5px] font-medium text-gold-bright transition-colors hover:bg-white/20"
+          >
+            {t('player.restart')}
+          </button>
+        </div>
       ) : null}
 
       {error ? (

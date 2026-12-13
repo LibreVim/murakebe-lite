@@ -1,4 +1,4 @@
-import { ArrowLeft, Settings } from 'lucide-react';
+import { ArrowLeft, History, Settings } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -46,6 +46,7 @@ export function SiteHeader({
   const navigate = useNavigate();
   const location = useLocation();
   const onSettings = location.pathname === '/settings';
+  const onHistory = location.pathname === '/history';
 
   const goBack = () => {
     if (window.history.length > 1) {
@@ -86,6 +87,21 @@ export function SiteHeader({
         <div className={cn('flex shrink-0 items-center gap-0.5', children ? '' : 'ml-auto')}>
           <ThemeToggle className="hidden sm:grid" />
           <LanguageMenu />
+
+          <Link
+            to="/history"
+            aria-label={t('common.history')}
+            title={t('common.history')}
+            aria-current={onHistory ? 'page' : undefined}
+            className={cn(
+              'grid h-9 w-9 place-items-center rounded-full border border-transparent transition-colors duration-200',
+              onHistory
+                ? 'border-gold/35 bg-gold/10 text-gold-bright'
+                : 'text-muted hover:border-line hover:bg-surface/70 hover:text-gold',
+            )}
+          >
+            <History size={16} strokeWidth={1.5} aria-hidden="true" />
+          </Link>
 
           <Link
             to={onSettings ? '/' : '/settings'}

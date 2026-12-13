@@ -9,12 +9,15 @@ import { GirihPattern } from '@/components/GirihPattern';
 import { Notice } from '@/components/Notice';
 import { Player } from '@/components/Player';
 import { SearchBar } from '@/components/SearchBar';
+import { ShareButton } from '@/components/ShareButton';
 import { SiteHeader } from '@/components/SiteHeader';
 import { StarLoader } from '@/components/StarLoader';
 import { StarMark } from '@/components/StarMark';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { ApiError, api, shouldRetry } from '@/lib/api';
 import { translateError } from '@/lib/errors';
+import { recordWatch } from '@/lib/history';
+import { searchTarget } from '@/lib/links';
 import { isNative } from '@/lib/native';
 import { cn } from '@/lib/utils';
 
@@ -50,8 +53,22 @@ export function WatchPage() {
     window.scrollTo(0, 0);
   }, [id]);
 
+  // Opening a video is enough to put it in history; the player keeps the
+  // position up to date from there.
+  useEffect(() => {
+    if (!video) return;
+    recordWatch({
+      id: video.id,
+      title: video.title,
+      channelId: video.channel.id,
+      channelName: video.channel.name,
+      thumbnail: video.thumbnail,
+      durationSeconds: video.durationSeconds,
+    });
+  }, [video]);
+
   const runSearch = (query: string) => {
-    navigate(`/results?q=${encodeURIComponent(query)}`);
+    navigate(searchTarget(query));
   };
 
   const notFound =
@@ -94,7 +111,7 @@ export function WatchPage() {
               ) : null}
 
               {video && streamQuery.data ? (
-                <Player video={video} stream={streamQuery.data} />
+                <Player key={video.id} video={video} stream={streamQuery.data} />
               ) : streamQuery.isError ? (
                 <div className="relative flex aspect-video w-full flex-col items-center justify-center gap-4 rounded-[14px] border border-gold/25 bg-black px-6 text-center">
                   <StarMark size={16} className="text-gold/60" />
@@ -178,8 +195,9 @@ export function WatchPage() {
                       );
                     })()}
 
-                    {!isNative() ? (
-                      <div className="ml-auto">
+                    <div className="ml-auto flex items-center gap-2">
+                      <ShareButton id={video.id} title={video.title} />
+                      {!isNative() ? (
                         <DownloadButton
                           id={video.id}
                           qualities={
@@ -188,8 +206,8 @@ export function WatchPage() {
                               : []
                           }
                         />
-                      </div>
-                    ) : null}
+                      ) : null}
+                    </div>
                   </div>
 
                   {video.description ? (

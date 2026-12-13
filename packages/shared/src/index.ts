@@ -98,12 +98,38 @@ export const ChannelSearchResponseSchema = z.object({
 
 export type ChannelSearchResponse = z.infer<typeof ChannelSearchResponseSchema>;
 
+export const ChannelPlaylistSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  thumbnail: z.string().nullable(),
+  /** YouTube's own badge, for example "21 videos". */
+  videoCountText: z.string().nullable(),
+});
+
+export type ChannelPlaylist = z.infer<typeof ChannelPlaylistSchema>;
+
 export const ChannelPageSchema = ChannelSummarySchema.extend({
   banner: z.string().nullable(),
   videos: z.array(SearchResultSchema),
+  // Optional so older/on-device servers can omit the list without failing.
+  playlists: z.array(ChannelPlaylistSchema).default([]),
 });
 
 export type ChannelPage = z.infer<typeof ChannelPageSchema>;
+
+export const PlaylistSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  description: z.string().nullable(),
+  channel: ChannelSchema,
+  thumbnail: z.string().nullable(),
+  videoCountText: z.string().nullable(),
+  viewsText: z.string().nullable(),
+  updatedText: z.string().nullable(),
+  videos: z.array(SearchResultSchema),
+});
+
+export type Playlist = z.infer<typeof PlaylistSchema>;
 
 export const HealthSchema = z.object({
   ok: z.boolean(),

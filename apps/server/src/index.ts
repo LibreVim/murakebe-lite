@@ -16,8 +16,10 @@ import {
 } from './stream.js';
 import {
   getChannel,
+  getPlaylist,
   getVideo,
   isChannelId,
+  isPlaylistId,
   isVideoId,
   searchChannels,
   searchVideos,
@@ -111,6 +113,31 @@ app.get('/api/channel/:id', async (request, reply) => {
     return reply.code(502).send({
       error: 'channel_failed',
       message: 'Could not load this channel. Try again in a moment.',
+    });
+  }
+});
+
+app.get('/api/playlist/:id', async (request, reply) => {
+  const { id } = request.params as { id: string };
+  if (!isPlaylistId(id)) {
+    return reply.code(400).send({ error: 'invalid_request', message: 'Invalid playlist id' });
+  }
+
+  const lang = readLanguage(request.query);
+
+  try {
+    const playlist = await getPlaylist(id, lang);
+    if (!playlist) {
+      return reply
+        .code(404)
+        .send({ error: 'not_found', message: 'This playlist is not available' });
+    }
+    return playlist;
+  } catch (error) {
+    request.log.error({ err: error, id }, 'playlist lookup failed');
+    return reply.code(502).send({
+      error: 'playlist_failed',
+      message: 'Could not load this playlist. Try again in a moment.',
     });
   }
 });
