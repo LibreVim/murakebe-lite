@@ -21,7 +21,7 @@ import { cn, uniqueById } from '@/lib/utils';
 
 const SKELETON_KEYS = ['one', 'two', 'three', 'four', 'five'];
 
-type ChannelTab = 'videos' | 'playlists';
+type ChannelTab = 'videos' | 'shorts' | 'posts' | 'playlists';
 
 interface ChannelFeedPage {
   /** Present on the first page only; later pages reuse it. */
@@ -80,16 +80,41 @@ export function ChannelPage() {
       label: t('channel.videos'),
       count: videos.length,
     },
-    {
-      value: 'playlists',
-      label: t('channel.playlists'),
-      count: channel?.playlists.length ?? 0,
-    },
+    ...(channel && channel.shorts.length > 0
+      ? [
+          {
+            value: 'shorts' as const,
+            label: t('channel.shorts'),
+            count: channel.shorts.length,
+          },
+        ]
+      : []),
+    ...(channel && channel.posts.length > 0
+      ? [
+          {
+            value: 'posts' as const,
+            label: t('channel.posts'),
+            count: channel.posts.length,
+          },
+        ]
+      : []),
+    ...(channel && channel.playlists.length > 0
+      ? [
+          {
+            value: 'playlists' as const,
+            label: t('channel.playlists'),
+            count: channel.playlists.length,
+          },
+        ]
+      : []),
   ];
 
   // Some channels (and the on-device server before it supports playlists) send
-  // none. Do not offer an empty tab.
-  const showTabs = (channel?.playlists.length ?? 0) > 0;
+  // none. Do not offer an empty tab strip.
+  const showTabs =
+    (channel?.playlists.length ?? 0) > 0 ||
+    (channel?.shorts.length ?? 0) > 0 ||
+    (channel?.posts.length ?? 0) > 0;
 
   return (
     <div className="relative flex min-h-svh flex-col">
@@ -230,6 +255,78 @@ export function ChannelPage() {
                   <StarMark size={4} className="text-gold/45" />
                 </div>
               </>
+            ) : tab === 'shorts' ? (
+              <>
+                <div className="grid grid-cols-2 gap-x-3 gap-y-6 py-6 sm:grid-cols-3 md:grid-cols-4">
+                  {channel.shorts.map((short) => (
+                    <button
+                      key={short.id}
+                      type="button"
+                      onClick={() => navigate(`/watch/${encodeURIComponent(short.id)}`)}
+                      className="group text-left"
+                    >
+                      <div className="relative aspect-[9/16] overflow-hidden rounded-[12px] border border-line bg-surface-2">
+                        {short.thumbnail ? (
+                          <img
+                            src={short.thumbnail}
+                            alt=""
+                            loading="lazy"
+                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                          />
+                        ) : (
+                          <div className="grid h-full w-full place-items-center">
+                            <StarMark size={14} className="text-gold/40" />
+                          </div>
+                        )}
+                        <span className="absolute bottom-2 left-2 rounded-full bg-black/65 px-2 py-0.5 text-[9px] font-medium uppercase tracking-wider text-white/80">
+                          {t('channel.shorts')}
+                        </span>
+                      </div>
+                      <p className="mt-2 line-clamp-2 text-[12.5px] leading-snug text-fg/90">
+                        {short.title}
+                      </p>
+                      {short.viewsText ? (
+                        <p className="mt-0.5 text-[10.5px] text-faint">{short.viewsText}</p>
+                      ) : null}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center justify-center gap-3 py-8 text-[9px] font-medium uppercase tracking-[0.26em] text-faint/75">
+                  <StarMark size={4} className="text-gold/45" />
+                  <span>{t('channel.shorts')}</span>
+                  <StarMark size={4} className="text-gold/45" />
+                </div>
+              </>
+            ) : tab === 'posts' ? (
+              <div className="space-y-4 py-6">
+                {channel.posts.map((post) => (
+                  <article
+                    key={post.id}
+                    className="overflow-hidden rounded-[14px] border border-line bg-surface/35"
+                  >
+                    <div className="px-4 pt-3.5">
+                      <div className="flex items-center justify-between gap-3 text-[10.5px] tracking-wide text-faint">
+                        <span>{post.publishedText ?? ''}</span>
+                        {post.likesText ? <span>♥ {post.likesText}</span> : null}
+                      </div>
+                      {post.text ? (
+                        <p className="mt-2 whitespace-pre-wrap text-[12.5px] leading-relaxed text-muted">
+                          {post.text}
+                        </p>
+                      ) : null}
+                    </div>
+                    {post.thumbnail ? (
+                      <img
+                        src={post.thumbnail}
+                        alt=""
+                        loading="lazy"
+                        className="mt-3 max-h-80 w-full object-cover"
+                      />
+                    ) : null}
+                    <div className="pb-2" />
+                  </article>
+                ))}
+              </div>
             ) : videos.length === 0 ? (
               <Notice
                 eyebrow={t('channel.emptyEyebrow')}

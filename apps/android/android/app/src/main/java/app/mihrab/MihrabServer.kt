@@ -6,12 +6,18 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.io.FilterInputStream
 import java.net.URI
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * A tiny loopback HTTP server exposing the same `/api` contract as the desktop server.
  * The Capacitor web UI talks to it over 127.0.0.1 so playback and extraction stay on device.
  */
 class MihrabServer : NanoHTTPD("127.0.0.1", 0) {
+
+    private data class ExternalMedia(val post: ExternalPost, val expires: Long)
+
+    private val externalMedia = ConcurrentHashMap<String, ExternalMedia>()
 
     override fun serve(session: IHTTPSession): Response {
         val method = session.method
@@ -31,6 +37,13 @@ class MihrabServer : NanoHTTPD("127.0.0.1", 0) {
 
                 segments == listOf("api", "resolve") ->
                     withCors(resolve(session))
+
+                segments == listOf("api", "external") ->
+                    withCors(external(session))
+
+                segments.size == 4 && segments[0] == "api" && segments[1] == "external" &&
+                    segments[2] == "media" ->
+                    externalMedia(session, segments[3], method == Method.HEAD)
 
                 segments == listOf("api", "search") ->
                     withCors(search(session))
@@ -158,12 +171,90 @@ class MihrabServer : NanoHTTPD("127.0.0.1", 0) {
         }
     }
 
+    private fun external(session: IHTTPSession): Response {
+        val raw = session.parameters["url"]?.firstOrNull()?.trim().orEmpty()
+        if (raw.isEmpty()) {
+            return apiError(400, "invalid_request", "Paste a TikTok or Instagram video link.")
+        }
+
+        val post = ExternalExtractor.extract(raw)
+        val token = UUID.randomUUID().toString().replace("-", "")
+        externalMedia[token] = ExternalMedia(post, System.currentTimeMillis() + 30L * 60 * 1000)
+
+        // Drop expired tokens so the map cannot grow forever.
+        val now = System.currentTimeMillis()
+        externalMedia.entries.removeIf { it.value.expires < now }
+
+        return json(
+            200,
+            JSONObject()
+                .put("platform", post.platform)
+                .put("id", post.id)
+                .put("title", post.title)
+                .put("uploader", post.uploader ?: JSONObject.NULL)
+                .put("durationSeconds", post.durationSeconds ?: JSONObject.NULL)
+                .put("thumbnail", post.thumbnail ?: JSONObject.NULL)
+                .put("mediaUrl", "/api/external/media/$token"),
+        )
+    }
+
+    private fun externalMedia(session: IHTTPSession, token: String, head: Boolean): Response {
+        val entry = externalMedia[token]
+        if (entry == null || entry.expires < System.currentTimeMillis()) {
+            externalMedia.remove(token)
+            throw NotFoundException("This post link has expired")
+        }
+
+        val builder = Request.Builder()
+            .url(entry.post.url)
+            .header("Accept-Encoding", "identity")
+        entry.post.headers.forEach { (name, value) -> builder.header(name, value) }
+        session.headers["range"]?.let { builder.header("Range", it) }
+
+        val upstream = Http.mediaClient.newCall(
+            builder.method(if (head) "HEAD" else "GET", null).build(),
+        ).execute()
+
+        if (upstream.code !in 200..299) {
+            val code = upstream.code
+            upstream.close()
+            throw StreamUnavailableException(
+                "Media origin returned $code",
+                if (code == 416) 416 else 502,
+                "external_failed",
+            )
+        }
+
+        val body = upstream.body
+        val length = body.contentLength()
+        val mime = upstream.header("Content-Type") ?: "video/mp4"
+        val stream = object : FilterInputStream(body.byteStream()) {
+            override fun close() {
+                try {
+                    super.close()
+                } finally {
+                    upstream.close()
+                }
+            }
+        }
+
+        val response = if (length >= 0) {
+            newFixedLengthResponse(status(upstream.code), mime, stream, length)
+        } else {
+            newChunkedResponse(status(upstream.code), mime, stream)
+        }
+
+        upstream.header("Content-Range")?.let { response.addHeader("Content-Range", it) }
+        response.addHeader("Accept-Ranges", upstream.header("Accept-Ranges") ?: "bytes")
+        response.addHeader("Cache-Control", "private, max-age=1800")
+        return withCors(response)
+    }
+
     private fun search(session: IHTTPSession): Response {
         val query = session.parameters["q"]?.firstOrNull()?.trim().orEmpty()
         if (query.isEmpty()) {
             return apiError(400, "invalid_request", "Missing search query")
         }
-
         return try {
             json(200, Extractors.search(query.take(200), continuation(session)))
         } catch (error: InvalidContinuationException) {

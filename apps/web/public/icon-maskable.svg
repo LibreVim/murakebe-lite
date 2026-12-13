@@ -1,10 +1,42 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <title>mihrab</title>
-  <rect width="64" height="64" fill="#0b0f14"/>
-  <g transform="translate(32 32) scale(0.78) translate(-32 -32)">
-    <path d="M32 14 A19.5 19.5 0 1 0 35 51 A14.5 14.5 0 1 1 32 14 Z" fill="#c9a45c"/>
-    <path d="M23.5 45 V34 C23.5 26 27.5 18 32 12.5 C36.5 18 40.5 26 40.5 34 V54" fill="none" stroke="#c9a45c" stroke-width="2.1" stroke-linecap="square"/>
-    <path d="M32 4 L32.9 6.9 L35.8 7.8 L32.9 8.7 L32 11.6 L31.1 8.7 L28.2 7.8 L31.1 6.9 Z" fill="#c9a45c"/>
-    <path d="M28.5 25.5 L37.5 32 L28.5 38.5 Z" fill="#3aa6a0" stroke="#3aa6a0" stroke-width="3" stroke-linejoin="round"/>
+  <defs>
+    <linearGradient id="bgGrad" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1E2228" />
+      <stop offset="100%" stop-color="#0E1116" />
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#DEC074" />
+      <stop offset="100%" stop-color="#C69D4B" />
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="512" height="512" fill="url(#bgGrad)" />
+  <g transform="translate(256 256) scale(0.70) translate(-278 -215.5)">
+    <g transform="translate(4, 0)">
+      <g fill="url(#goldGrad)">
+        <rect x="241" y="77" width="30" height="30" />
+        <rect x="241" y="77" width="30" height="30" transform="rotate(45 256 92)" />
+      </g>
+      <path d="M 256 114
+           C 278 152, 368 172, 368 240
+           L 368 342
+           L 350 354
+           L 350 242
+           C 350 184, 274 166, 256 140
+           C 238 166, 162 184, 162 242
+           C 162 264, 163 282, 165 296
+           C 150 276, 144 258, 144 240
+           C 144 172, 234 152, 256 114 Z" fill="url(#goldGrad)" />
+      <path d="M 196 122
+           A 160 160 0 1 0 404 310
+           A 148 148 0 1 1 196 122 Z" fill="url(#goldGrad)" />
+      <path d="M 222 228
+           L 222 304
+           Q 222 316, 232.3 310
+           L 297.7 272
+           Q 308 266, 297.7 260
+           L 232.3 222
+           Q 222 216, 222 228 Z" fill="#3AA6A0" />
+    </g>
   </g>
 </svg>

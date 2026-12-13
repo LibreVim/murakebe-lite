@@ -28,6 +28,8 @@ interface MihrabBridge {
   start(): Promise<{ port: number; baseUrl: string }>;
   download(options: NativeDownloadOptions): Promise<NativeDownloadResult>;
   cancelDownload(): Promise<void>;
+  openLinkSettings(): Promise<void>;
+  consumeSharedLink(): Promise<{ url: string | null }>;
   addListener(
     eventName: 'downloadProgress',
     listener: (progress: NativeDownloadProgress) => void,
@@ -49,6 +51,16 @@ export function downloadNative(options: NativeDownloadOptions): Promise<NativeDo
 
 export function cancelNativeDownload(): Promise<void> {
   return Mihrab.cancelDownload();
+}
+
+/** Open Android's "Open by default" screen for Mihrab (link handling). */
+export function openLinkSettings(): Promise<void> {
+  return Mihrab.openLinkSettings();
+}
+
+/** Read and clear a link that arrived through Android's share sheet. */
+export function consumeSharedLink(): Promise<{ url: string | null }> {
+  return Mihrab.consumeSharedLink();
 }
 
 export function onNativeDownloadProgress(

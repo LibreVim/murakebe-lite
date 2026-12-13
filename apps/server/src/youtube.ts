@@ -2,6 +2,7 @@ import type {
   Channel,
   ChannelPage,
   ChannelPlaylist,
+  ChannelPost,
   ChannelSearchResponse,
   ChannelSummary,
   Language,
@@ -702,11 +703,13 @@ export async function getChannel(id: string, lang: Language = 'en'): Promise<Cha
 
   const channelInfo = { id, name, avatar: summary.avatar };
 
-  // Videos and playlists are separate browse requests. Run them together and
-  // let either one fail without taking the whole channel down.
-  const [videosFeed, playlistsFeed] = await Promise.allSettled([
+  // Videos, shorts, posts and playlists are separate browse requests. Run
+  // them together and let any one fail without taking the whole channel down.
+  const [videosFeed, playlistsFeed, shortsFeed, communityFeed] = await Promise.allSettled([
     channel.getVideos(),
     channel.getPlaylists(),
+    channel.has_shorts ? channel.getShorts() : Promise.resolve(null),
+    channel.has_community ? channel.getCommunity() : Promise.resolve(null),
   ]);
 
   const videos: SearchResult[] = [];
@@ -720,6 +723,20 @@ export async function getChannel(id: string, lang: Language = 'en'): Promise<Cha
     );
   } else {
     console.warn('Could not load channel videos for', id, videosFeed.reason);
+  }
+
+  const shorts: SearchResult[] = [];
+  if (shortsFeed.status === 'fulfilled' && shortsFeed.value) {
+    shorts.push(...mapChannelShorts(shortsFeed.value.videos, channelInfo));
+  } else if (shortsFeed.status === 'rejected') {
+    console.warn('Could not load channel shorts for', id, shortsFeed.reason);
+  }
+
+  const posts: ChannelPost[] = [];
+  if (communityFeed.status === 'fulfilled' && communityFeed.value) {
+    posts.push(...mapChannelPosts(communityFeed.value.posts, 12));
+  } else if (communityFeed.status === 'rejected') {
+    console.warn('Could not load channel posts for', id, communityFeed.reason);
   }
 
   const playlists: ChannelPlaylist[] = [];
@@ -736,7 +753,77 @@ export async function getChannel(id: string, lang: Language = 'en'): Promise<Cha
     console.warn('Could not load channel playlists for', id, playlistsFeed.reason);
   }
 
-  return { ...summary, videos, playlists, videosContinuation };
+  return { ...summary, videos, shorts, posts, playlists, videosContinuation };
+}
+
+interface ShortsNode {
+  on_tap_endpoint?: { payload?: { videoId?: string } };
+  thumbnail_view_model?: { image?: Array<{ url?: string }> };
+  overlay_metadata?: { primary_text?: TextLike };
+  accessibility_text?: TextLike;
+}
+
+function mapChannelShorts(items: readonly unknown[], channel: Channel, limit = 24): SearchResult[] {
+  const seen = new Set<string>();
+  const results: SearchResult[] = [];
+
+  for (const item of items) {
+    const node = item as ShortsNode;
+    const id = node.on_tap_endpoint?.payload?.videoId;
+    const title = text(node.overlay_metadata?.primary_text);
+    if (!id || !title || seen.has(id)) continue;
+
+    const images = node.thumbnail_view_model?.image ?? [];
+    const accessibility = text(node.accessibility_text) ?? '';
+    const views = accessibility.replace(`${title}, `, '').split(' - ')[0]?.trim() ?? '';
+
+    results.push({
+      id,
+      title,
+      channel,
+      thumbnail: images.at(-1)?.url ?? null,
+      durationSeconds: null,
+      durationText: null,
+      viewsText: views || null,
+      publishedText: null,
+      live: false,
+    });
+    seen.add(id);
+    if (results.length >= limit) break;
+  }
+
+  return results;
+}
+
+interface PostNode {
+  id?: string;
+  content?: TextLike;
+  published?: TextLike;
+  vote_count?: TextLike;
+  attachment?: unknown;
+}
+
+function mapChannelPosts(items: readonly unknown[], limit = 12): ChannelPost[] {
+  const posts: ChannelPost[] = [];
+
+  for (const item of items) {
+    const node = item as PostNode;
+    const content = text(node.content);
+    const attachment = node.attachment ? JSON.stringify(node.attachment) : '';
+    const thumbnail = attachment.match(/https:\/\/[^"]+/)?.[0] ?? null;
+    if (!node.id || (!content && !thumbnail)) continue;
+
+    posts.push({
+      id: node.id,
+      text: content ?? '',
+      publishedText: text(node.published),
+      likesText: text(node.vote_count),
+      thumbnail,
+    });
+    if (posts.length >= limit) break;
+  }
+
+  return posts;
 }
 
 function mapChannelVideos(

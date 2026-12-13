@@ -12,7 +12,7 @@ import { LOCALES } from '@/i18n/registry';
 import { useLanguage } from '@/i18n/useLanguage';
 import { api } from '@/lib/api';
 import { translateError } from '@/lib/errors';
-import { isNative } from '@/lib/native';
+import { isNative, openLinkSettings } from '@/lib/native';
 import { type DefaultQuality, QUALITY_OPTIONS, updateSettings, useSettings } from '@/lib/settings';
 import { cn } from '@/lib/utils';
 
@@ -203,6 +203,24 @@ export function SettingsPage() {
               </p>
             ) : null}
           </section>
+
+          {desktop ? null : (
+            <section className="border-t border-line py-5">
+              <p className="eyebrow mb-3">{t('settings.linksSection')}</p>
+              <Row
+                label={t('settings.linkHandlerLabel')}
+                description={t('settings.linkHandlerDescription')}
+              >
+                <button
+                  type="button"
+                  onClick={() => void openLinkSettings()}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-gold/35 px-3 py-1.5 text-[11.5px] font-medium text-gold-bright transition-colors hover:bg-gold/10 hover:text-fg"
+                >
+                  {t('settings.linkHandlerButton')}
+                </button>
+              </Row>
+            </section>
+          )}
 
           <section className="border-t border-line py-5">
             <p className="eyebrow mb-3">{t('settings.aboutSection')}</p>

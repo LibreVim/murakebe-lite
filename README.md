@@ -19,7 +19,22 @@ without a PC.
 The web client is bilingual (English and Turkish) and ships a settings page for language,
 theme, the default playback quality and the extraction tools. Local watch history with
 auto-resume, sharing, and opening pasted YouTube/Shorts, TikTok and Instagram links are in
-place. Every video open starts with the clean / ad-supported choice; see below.
+place. Channel pages add **Shorts** and community **Posts** tabs next to videos, while
+search stays video-only. Every video open starts with the clean / ad-supported choice; see
+below.
+
+## Opening links
+
+The Android app claims `youtube.com`, `youtu.be`, `tiktok.com` (including `vm.` and `vt.`
+short links) and `instagram.com` links, so a tapped link can open straight in mihrab
+instead of a browser. Android may still prefer the installed YouTube app or the default
+browser for those domains; the **Link settings** button on the settings page opens the
+system "Open by default" screen where mihrab can be allowed to handle them. Sharing a link
+from any app with **Share → mihrab** also works and needs no configuration.
+
+On desktop the web app accepts the same links through a query string, which is handy for
+shortcuts and launchers: `http://127.0.0.1:5173/?url=https://youtu.be/…`. A pasted link in
+the search box always works on both platforms.
 
 ## Playback choice
 
@@ -58,13 +73,14 @@ changes break extraction. Set `MIHRAB_AUTO_UPDATE=off` to disable that.
 A pasted single-post TikTok or Instagram link opens in the same quiet player instead of a
 feed. On desktop, `yt-dlp` resolves the post and mihrab proxies the media with Range
 support; the page can share the original link and download MP4 or MP3 like any video. On
-Android the app expands short share links through the on-device server and shows the
-platform's official single-post embed, because no local extractor is bundled.
+Android the app reads the public post page (TikTok's server-rendered data and Instagram's
+captioned embed) and serves the direct MP4 through the same Range proxy, keeping the
+platform's feed and chrome out of the player. Short share links are expanded first.
 
 Only single posts are accepted; profiles, feeds and stories stay a search. Public posts
 work best. Private or login-gated posts fail with a clear message, and Instagram is
-inconsistent about public reels. The official embeds may still load platform scripts and
-recommendations around the post, unlike clean YouTube playback.
+inconsistent about public reels. If on-device extraction fails, Android falls back to the
+platform's official single-post embed so the link still opens.
 
 ## Languages
 

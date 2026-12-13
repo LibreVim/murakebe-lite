@@ -126,11 +126,24 @@ export const ChannelPlaylistSchema = z.object({
 
 export type ChannelPlaylist = z.infer<typeof ChannelPlaylistSchema>;
 
+/** A community post shown on a channel page. Posts are read-only cards. */
+export const ChannelPostSchema = z.object({
+  id: z.string(),
+  text: z.string(),
+  publishedText: z.string().nullable(),
+  likesText: z.string().nullable(),
+  thumbnail: z.string().nullable(),
+});
+
+export type ChannelPost = z.infer<typeof ChannelPostSchema>;
+
 export const ChannelPageSchema = ChannelSummarySchema.extend({
   banner: z.string().nullable(),
   videos: z.array(SearchResultSchema),
-  // Optional so older/on-device servers can omit the list without failing.
+  // Optional so older/on-device servers can omit the lists without failing.
   playlists: z.array(ChannelPlaylistSchema).default([]),
+  shorts: z.array(SearchResultSchema).default([]),
+  posts: z.array(ChannelPostSchema).default([]),
   videosContinuation: z.string().nullable().default(null),
 });
 

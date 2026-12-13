@@ -1,5 +1,9 @@
 package app.mihrab
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.util.Log
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
@@ -7,6 +11,7 @@ import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import fi.iki.elonen.NanoHTTPD
+import org.json.JSONObject
 
 @CapacitorPlugin(name = "Mihrab")
 class MihrabPlugin : Plugin() {
@@ -25,10 +30,33 @@ class MihrabPlugin : Plugin() {
             val created = MihrabServer()
             created.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
             server = created
+            Log.i("MihrabPlugin", "local API listening on 127.0.0.1:${created.listeningPort}")
             call.resolve(result(created))
         } catch (error: Exception) {
             call.reject("Could not start the local server", error)
         }
+    }
+
+    /** Opens the system screen where the user can make Mihrab handle web links. */
+    @PluginMethod
+    fun openLinkSettings(call: PluginCall) {
+        val packageUri = Uri.parse("package:${context.packageName}")
+        val intent = Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, packageUri)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            context.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            try {
+                context.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            } catch (error: Exception) {
+                call.reject("Could not open link settings", error)
+                return
+            }
+        }
+        call.resolve()
     }
 
     @PluginMethod
@@ -38,6 +66,14 @@ class MihrabPlugin : Plugin() {
         server?.stop()
         server = null
         call.resolve()
+    }
+
+    /** Returns and clears a link that arrived through Android's share sheet. */
+    @PluginMethod
+    fun consumeSharedLink(call: PluginCall) {
+        val url = pendingShare
+        pendingShare = null
+        call.resolve(JSObject().put("url", url ?: JSONObject.NULL))
     }
 
     @PluginMethod
@@ -64,7 +100,8 @@ class MihrabPlugin : Plugin() {
         Thread {
             try {
                 val (filename, location) = downloader.run(id, kind, height, bitrate) { phase, received, total ->
-                    activity.runOnUiThread {                        notifyListeners(
+                    activity.runOnUiThread {
+                        notifyListeners(
                             "downloadProgress",
                             JSObject()
                                 .put("id", id)
@@ -113,5 +150,12 @@ class MihrabPlugin : Plugin() {
 
     companion object {
         private const val TAG = "MihrabPlugin"
+
+        private var pendingShare: String? = null
+
+        /** Called from MainActivity when a link arrives through the share sheet. */
+        fun recordShare(url: String) {
+            pendingShare = url
+        }
     }
 }

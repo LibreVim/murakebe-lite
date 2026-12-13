@@ -72,6 +72,8 @@ export const tr = {
   channel: {
     eyebrow: 'Kanal',
     videos: 'Videolar',
+    shorts: 'Shorts',
+    posts: 'Gönderiler',
     loading: 'Kanal yükleniyor',
     videoCount_one: '{{count}} video',
     videoCount_other: '{{count}} video',
@@ -240,6 +242,11 @@ export const tr = {
     license: 'Lisans',
     source: 'Kaynak kodu',
     localOnly: 'Hesap yok. Akış yok. İstediğin video dışında hiçbir şey bu cihazdan çıkmaz.',
+    linksSection: 'Bağlantılar',
+    linkHandlerLabel: 'Bağlantıları mihrab’da aç',
+    linkHandlerDescription:
+      'Android, YouTube, TikTok ve Instagram bağlantılarını mihrab’a yönlendirebilir. Bu uygulama için “Varsayılan olarak aç”ı etkinleştir; başka uygulamalarda dokunduğun bağlantılar tarayıcı yerine burada açılır.',
+    linkHandlerButton: 'Bağlantı ayarları',
   },
   external: {
     eyebrow: 'TikTok / Instagram',

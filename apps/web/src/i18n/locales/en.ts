@@ -74,6 +74,8 @@ export const en = {
   channel: {
     eyebrow: 'Channel',
     videos: 'Videos',
+    shorts: 'Shorts',
+    posts: 'Posts',
     loading: 'Loading channel',
     videoCount_one: '{{count}} video',
     videoCount_other: '{{count}} videos',
@@ -241,6 +243,11 @@ export const en = {
     license: 'License',
     source: 'Source code',
     localOnly: 'No account. No feed. Nothing leaves this device except the video you ask for.',
+    linksSection: 'Links',
+    linkHandlerLabel: 'Open links in mihrab',
+    linkHandlerDescription:
+      'Android can hand YouTube, TikTok and Instagram links to mihrab. Enable “Open by default” for this app, then links tapped elsewhere open here instead of a browser.',
+    linkHandlerButton: 'Link settings',
   },
   external: {
     eyebrow: 'TikTok / Instagram',

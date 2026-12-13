@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>mihrab</title>
+  <defs>
+    <linearGradient id="bgGrad" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1E2228" />
+      <stop offset="100%" stop-color="#0E1116" />
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#DEC074" />
+      <stop offset="100%" stop-color="#C69D4B" />
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="512" height="512" fill="url(#bgGrad)" />
+  <g transform="translate(256 256) scale(0.70) translate(-278 -215.5)">
+    <g transform="translate(4, 0)">
+      <g fill="url(#goldGrad)">
+        <rect x="241" y="77" width="30" height="30" />
+        <rect x="241" y="77" width="30" height="30" transform="rotate(45 256 92)" />
+      </g>
+      <path d="M 256 114
+           C 278 152, 368 172, 368 240
+           L 368 342
+           L 350 354
+           L 350 242
+           C 350 184, 274 166, 256 140
+           C 238 166, 162 184, 162 242
+           C 162 264, 163 282, 165 296
+           C 150 276, 144 258, 144 240
+           C 144 172, 234 152, 256 114 Z" fill="url(#goldGrad)" />
+      <path d="M 196 122
+           A 160 160 0 1 0 404 310
+           A 148 148 0 1 1 196 122 Z" fill="url(#goldGrad)" />
+      <path d="M 222 228
+           L 222 304
+           Q 222 316, 232.3 310
+           L 297.7 272
+           Q 308 266, 297.7 260
+           L 232.3 222
+           Q 222 216, 222 228 Z" fill="#3AA6A0" />
+    </g>
+  </g>
+</svg>

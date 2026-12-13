@@ -329,6 +329,24 @@ object Extractors {
             )
         }
 
+        val shorts = JSONArray()
+        val shortsTab = channelTabHandler(info, url, ChannelTabs.SHORTS)
+        if (shortsTab != null) {
+            val tabInfo = runCatching {
+                ChannelTabInfo.getInfo(ServiceList.YouTube, shortsTab)
+            }.getOrNull()
+
+            val seenShorts = LinkedHashSet<String>()
+            for (item in tabInfo?.relatedItems.orEmpty()) {
+                if (item !is StreamInfoItem) continue
+                val json = streamItemJson(item, channelJson) ?: continue
+                val videoId = json.getString("id")
+                if (!seenShorts.add(videoId)) continue
+                shorts.put(json)
+                if (seenShorts.size >= 24) break
+            }
+        }
+
         val playlists = JSONArray()
         val playlistsTab = channelTabHandler(info, url, ChannelTabs.PLAYLISTS)
         if (playlistsTab != null) {
@@ -359,6 +377,8 @@ object Extractors {
             .put("description", textOrNull(info.description) ?: JSONObject.NULL)
             .put("banner", bestThumb(info.banners) ?: JSONObject.NULL)
             .put("videos", videos)
+            .put("shorts", shorts)
+            .put("posts", JSONArray())
             .put("playlists", playlists)
             .put("videosContinuation", videosContinuation ?: JSONObject.NULL)
     }
