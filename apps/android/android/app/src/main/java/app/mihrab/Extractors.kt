@@ -32,7 +32,11 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
-class StreamUnavailableException(message: String, val status: Int = 422) : Exception(message)
+class StreamUnavailableException(
+    message: String,
+    val status: Int = 422,
+    val code: String = "stream_unavailable",
+) : Exception(message)
 
 class NotFoundException(message: String) : Exception(message)
 

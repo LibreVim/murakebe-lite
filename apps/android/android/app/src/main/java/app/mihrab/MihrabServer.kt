@@ -78,7 +78,7 @@ class MihrabServer : NanoHTTPD("127.0.0.1", 0) {
                 ),
             )
         } catch (error: StreamUnavailableException) {
-            withCors(apiError(error.status, "stream_unavailable", error.message ?: "Stream unavailable"))
+            withCors(apiError(error.status, error.code, error.message ?: "Stream unavailable"))
         } catch (error: Exception) {
             Log.w(TAG, "request failed: ${session.uri}", error)
             val message = error.message.orEmpty()
@@ -295,8 +295,15 @@ class MihrabServer : NanoHTTPD("127.0.0.1", 0) {
         } catch (error: Exception) {
             Log.w(TAG, "stream info failed for $id", error)
             val message = error.message.orEmpty()
+            if (isBotCheck(message)) {
+                throw StreamUnavailableException(
+                    "YouTube requires bot verification from this network",
+                    503,
+                    "stream_blocked",
+                )
+            }
             if (isUnavailable(message)) {
-                throw StreamUnavailableException("This video is not available", 404)
+                throw StreamUnavailableException("This video is not available", 404, "not_found")
             }
             throw StreamUnavailableException(
                 message.ifBlank { "Could not prepare this video" },
@@ -419,6 +426,10 @@ class MihrabServer : NanoHTTPD("127.0.0.1", 0) {
             "not available",
             "age restricted",
         ).any { message.contains(it, ignoreCase = true) }
+
+    private fun isBotCheck(message: String): Boolean =
+        message.contains("sign in to confirm", ignoreCase = true) ||
+            message.contains("not a bot", ignoreCase = true)
 
     private fun json(code: Int, payload: JSONObject): Response =
         newFixedLengthResponse(status(code), JSON_MIME, payload.toString())
