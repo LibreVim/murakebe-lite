@@ -9,7 +9,8 @@
         android:scaleY="0.78"
         android:pivotX="256"
         android:pivotY="256"
-        android:translateX="4">
+        android:translateX="7.8"
+        android:translateY="3.12">
         <path
             android:fillColor="#DEC074"
             android:pathData="M241,77 h30 v30 h-30 Z" />

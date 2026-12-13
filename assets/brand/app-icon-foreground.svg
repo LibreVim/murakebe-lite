@@ -6,7 +6,7 @@
       <stop offset="100%" stop-color="#C69D4B" />
     </linearGradient>
   </defs>
-  <g transform="translate(256 256) scale(0.78) translate(-278 -215.5)">
+  <g transform="translate(256 256) scale(0.78) translate(-250 -252)">
     <g transform="translate(4, 0)">
       <g fill="url(#goldGrad)">
         <rect x="241" y="77" width="30" height="30" />

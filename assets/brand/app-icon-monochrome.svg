@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <title>mihrab</title>
-  <g transform="translate(256 256) scale(0.78) translate(-278 -215.5)">
+  <g transform="translate(256 256) scale(0.78) translate(-250 -252)">
     <g transform="translate(4, 0)" fill="#FFFFFF">
       <rect x="241" y="77" width="30" height="30" />
       <rect x="241" y="77" width="30" height="30" transform="rotate(45 256 92)" />
