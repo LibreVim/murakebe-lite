@@ -2,8 +2,10 @@ package app.mihrab
 
 import android.util.Log
 import fi.iki.elonen.NanoHTTPD
+import okhttp3.Request
 import org.json.JSONObject
 import java.io.FilterInputStream
+import java.net.URI
 
 /**
  * A tiny loopback HTTP server exposing the same `/api` contract as the desktop server.
@@ -26,6 +28,9 @@ class MihrabServer : NanoHTTPD("127.0.0.1", 0) {
 
                 segments == listOf("api", "health") ->
                     withCors(json(200, health()))
+
+                segments == listOf("api", "resolve") ->
+                    withCors(resolve(session))
 
                 segments == listOf("api", "search") ->
                     withCors(search(session))
@@ -106,6 +111,52 @@ class MihrabServer : NanoHTTPD("127.0.0.1", 0) {
             .put("ok", true)
             .put("version", VERSION)
             .put("ytDlp", JSONObject.NULL)
+
+    /** Expands short TikTok/Instagram share links so the single-post embed can open. */
+    private fun resolve(session: IHTTPSession): Response {
+        val raw = session.parameters["url"]?.firstOrNull()?.trim().orEmpty()
+        if (raw.isEmpty()) {
+            return apiError(400, "invalid_request", "Paste a TikTok or Instagram video link.")
+        }
+
+        val candidate = if (raw.startsWith("http://") || raw.startsWith("https://")) {
+            raw
+        } else {
+            "https://$raw"
+        }
+        val host = try {
+            URI(candidate).host?.lowercase()
+        } catch (_: Exception) {
+            null
+        }
+        val allowed = host != null && (
+            host == "tiktok.com" || host.endsWith(".tiktok.com") ||
+                host == "instagram.com" || host.endsWith(".instagram.com")
+            )
+        if (!allowed) {
+            return apiError(400, "invalid_request", "Paste a TikTok or Instagram video link.")
+        }
+
+        return try {
+            val request = Request.Builder()
+                .url(candidate)
+                .header("User-Agent", RESOLVE_USER_AGENT)
+                .header("Accept", "text/html,application/xhtml+xml,*/*;q=0.8")
+                .get()
+                .build()
+            Http.client.newCall(request).execute().use { response ->
+                val finalUrl = response.request.url.toString()
+                if (response.code >= 400) {
+                    apiError(502, "resolve_failed", "The link could not be opened.")
+                } else {
+                    json(200, JSONObject().put("url", finalUrl))
+                }
+            }
+        } catch (error: Exception) {
+            Log.w(TAG, "link resolution failed", error)
+            apiError(502, "resolve_failed", "The link could not be opened.")
+        }
+    }
 
     private fun search(session: IHTTPSession): Response {
         val query = session.parameters["q"]?.firstOrNull()?.trim().orEmpty()
@@ -399,6 +450,9 @@ class MihrabServer : NanoHTTPD("127.0.0.1", 0) {
         private const val JSON_MIME = "application/json; charset=utf-8"
         private const val DASH_MIME = "application/dash+xml; charset=utf-8"
         private const val VTT_MIME = "text/vtt; charset=utf-8"
+        private const val RESOLVE_USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) " +
+                "Chrome/140.0 Mobile Safari/537.36"
 
         private val MEDIA_RETRY_DELAYS = longArrayOf(400, 1200)
         private val REFRESH_RETRY_DELAYS = longArrayOf(600, 1500, 3000, 5000)

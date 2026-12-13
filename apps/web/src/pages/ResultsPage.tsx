@@ -59,6 +59,11 @@ export function ResultsPage() {
     window.scrollTo(0, 0);
   }, [query, mode]);
 
+  // A pasted link should never become a YouTube search query.
+  if (parseContentLink(query)) {
+    return <Navigate to={searchTarget(query)} replace />;
+  }
+
   if (!query) {
     return <Navigate to="/" replace />;
   }

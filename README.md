@@ -44,6 +44,19 @@ manual update.
 `yt-dlp` also updates itself 20 seconds after launch and then daily, because YouTube
 changes break extraction. Set `MIHRAB_AUTO_UPDATE=off` to disable that.
 
+## TikTok and Instagram
+
+A pasted single-post TikTok or Instagram link opens in the same quiet player instead of a
+feed. On desktop, `yt-dlp` resolves the post and mihrab proxies the media with Range
+support; the page can share the original link and download MP4 or MP3 like any video. On
+Android the app expands short share links through the on-device server and shows the
+platform's official single-post embed, because no local extractor is bundled.
+
+Only single posts are accepted; profiles, feeds and stories stay a search. Public posts
+work best. Private or login-gated posts fail with a clear message, and Instagram is
+inconsistent about public reels. The official embeds may still load platform scripts and
+recommendations around the post, unlike clean YouTube playback.
+
 ## Languages
 
 Strings live in `apps/web/src/i18n/locales`. English is the source of truth; every other

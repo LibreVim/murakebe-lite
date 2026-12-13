@@ -3,10 +3,14 @@ import {
   ChannelPageSchema,
   type ChannelSearchResponse,
   ChannelSearchResponseSchema,
+  type ExternalInfo,
+  ExternalInfoSchema,
   type Health,
   HealthSchema,
   type Playlist,
   PlaylistSchema,
+  type ResolvedLink,
+  ResolvedLinkSchema,
   type SearchResponse,
   SearchResponseSchema,
   type StreamInfo,
@@ -110,6 +114,12 @@ export const api = {
 
   playlist: (id: string): Promise<Playlist> =>
     request(`/api/playlist/${encodeURIComponent(id)}`, PlaylistSchema),
+
+  external: (url: string): Promise<ExternalInfo> =>
+    request(`/api/external?url=${encodeURIComponent(url)}`, ExternalInfoSchema),
+
+  resolveLink: (url: string): Promise<ResolvedLink> =>
+    request(`/api/resolve?url=${encodeURIComponent(url)}`, ResolvedLinkSchema),
 
   stream: (id: string): Promise<StreamInfo> =>
     request(`/api/stream/${encodeURIComponent(id)}`, StreamInfoSchema),

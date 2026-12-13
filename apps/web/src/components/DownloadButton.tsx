@@ -24,6 +24,8 @@ type Choice = { kind: 'mp4'; height: number } | { kind: 'mp3'; bitrate: number }
 interface DownloadButtonProps {
   id: string;
   qualities: StreamQuality[];
+  /** When set, yt-dlp downloads the TikTok/Instagram post instead of YouTube. */
+  externalUrl?: string;
 }
 
 function filenameFromDisposition(header: string | null): string | null {
@@ -40,15 +42,19 @@ function filenameFromDisposition(header: string | null): string | null {
   return plain?.[1] ?? null;
 }
 
-function downloadUrl(id: string, choice: Choice): string {
+function downloadUrl(id: string, choice: Choice, externalUrl?: string): string {
   const params =
     choice.kind === 'mp3'
       ? `format=mp3&bitrate=${choice.bitrate}`
       : `format=mp4&height=${choice.height}`;
+
+  if (externalUrl) {
+    return apiUrl(`/api/download/external?url=${encodeURIComponent(externalUrl)}&${params}`);
+  }
   return apiUrl(`/api/download/${encodeURIComponent(id)}?${params}`);
 }
 
-export function DownloadButton({ id, qualities }: DownloadButtonProps) {
+export function DownloadButton({ id, qualities, externalUrl }: DownloadButtonProps) {
   const { t } = useTranslation();
   const native = isNative();
   const [open, setOpen] = useState(false);
@@ -142,7 +148,7 @@ export function DownloadButton({ id, qualities }: DownloadButtonProps) {
     setOpen(false);
     const run = ++runRef.current;
 
-    if (native) {
+    if (native && !externalUrl) {
       setChoice(next);
       setPhase('preparing');
       setReceived(0);
@@ -181,7 +187,7 @@ export function DownloadButton({ id, qualities }: DownloadButtonProps) {
 
     let response: Response;
     try {
-      response = await fetch(downloadUrl(id, next), { signal: controller.signal });
+      response = await fetch(downloadUrl(id, next, externalUrl), { signal: controller.signal });
     } catch {
       if (controller.signal.aborted) return;
       setPhase('error');

@@ -56,7 +56,18 @@ export function normalizeAudioBitrate(value: unknown): number {
   );
 }
 
-function downloadArgs(dir: string, id: string, request: DownloadRequest, merge: boolean): string[] {
+function isYouTubeUrl(sourceUrl: string): boolean {
+  return /^https?:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be|youtube-nocookie\.com)\//i.test(
+    sourceUrl,
+  );
+}
+
+function downloadArgs(
+  dir: string,
+  sourceUrl: string,
+  request: DownloadRequest,
+  merge: boolean,
+): string[] {
   const output = join(dir, '%(title).120B [%(id)s].%(ext)s');
   const common = [
     '--no-playlist',
@@ -80,28 +91,34 @@ function downloadArgs(dir: string, id: string, request: DownloadRequest, merge: 
       `${normalizeAudioBitrate(request.bitrate)}K`,
       '-o',
       output,
-      `https://www.youtube.com/watch?v=${id}`,
+      sourceUrl,
     ];
   }
 
   const height = normalizeDownloadHeight(request.height);
-  const format = merge
-    ? `bv*[height<=${height}][ext=mp4][vcodec^=avc1]+ba[ext=m4a]/b[height<=${height}][ext=mp4]/b`
-    : `b[height<=${Math.min(height, 720)}][ext=mp4]/b`;
+  // TikTok and Instagram serve combined progressive files. Prefer H.264 so the
+  // result plays in common browsers; the requested height is only a hint.
+  const external = !isYouTubeUrl(sourceUrl);
+  const format = external
+    ? 'b[ext=mp4][vcodec=h264]/b[ext=mp4]/b'
+    : merge
+      ? `bv*[height<=${height}][ext=mp4][vcodec^=avc1]+ba[ext=m4a]/b[height<=${height}][ext=mp4]/b`
+      : `b[height<=${Math.min(height, 720)}][ext=mp4]/b`;
+  const useMerge = !external && merge;
 
   return [
     ...common,
-    ...(merge ? ['--merge-output-format', 'mp4'] : []),
+    ...(useMerge ? ['--merge-output-format', 'mp4'] : []),
     '-f',
     format,
     '-o',
     output,
-    `https://www.youtube.com/watch?v=${id}`,
+    sourceUrl,
   ];
 }
 
 export async function prepareDownload(
-  id: string,
+  sourceUrl: string,
   request: DownloadRequest,
 ): Promise<PreparedDownload> {
   const dir = await mkdtemp(join(tmpdir(), 'mihrab-download-'));
@@ -114,14 +131,14 @@ export async function prepareDownload(
     }
 
     try {
-      await execFileAsync(YTDLP, downloadArgs(dir, id, request, merge), {
+      await execFileAsync(YTDLP, downloadArgs(dir, sourceUrl, request, merge), {
         timeout: DOWNLOAD_TIMEOUT_MS,
         maxBuffer: 16 * 1024 * 1024,
         env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      console.warn('yt-dlp download failed for', id, message);
+      console.warn('yt-dlp download failed for', sourceUrl, message);
       if (
         /private video|video unavailable|this video is unavailable|has been removed|not available|does not exist|removed by the uploader|members-only/i.test(
           message,

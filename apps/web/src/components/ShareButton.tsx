@@ -6,12 +6,14 @@ import { youtubeWatchUrl } from '@/lib/links';
 import { cn } from '@/lib/utils';
 
 interface ShareButtonProps {
-  id: string;
+  /** YouTube video id, unless a full `url` is supplied. */
+  id?: string;
   title: string;
+  url?: string;
   className?: string;
 }
 
-export function ShareButton({ id, title, className }: ShareButtonProps) {
+export function ShareButton({ id, title, url, className }: ShareButtonProps) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const timer = useRef<number | null>(null);
@@ -35,11 +37,12 @@ export function ShareButton({ id, title, className }: ShareButtonProps) {
   };
 
   const share = async () => {
-    const url = youtubeWatchUrl(id);
+    const shareUrl = url ?? (id ? youtubeWatchUrl(id) : null);
+    if (!shareUrl) return;
 
     if (typeof navigator.share === 'function') {
       try {
-        await navigator.share({ title, url });
+        await navigator.share({ title, url: shareUrl });
         return;
       } catch (error) {
         // The user dismissed the sheet; anything else falls back to copying.
@@ -47,7 +50,7 @@ export function ShareButton({ id, title, className }: ShareButtonProps) {
       }
     }
 
-    await copy(url);
+    await copy(shareUrl);
   };
 
   return (

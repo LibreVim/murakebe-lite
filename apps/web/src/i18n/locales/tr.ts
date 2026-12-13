@@ -241,6 +241,22 @@ export const tr = {
     source: 'Kaynak kodu',
     localOnly: 'Hesap yok. Akış yok. İstediğin video dışında hiçbir şey bu cihazdan çıkmaz.',
   },
+  external: {
+    eyebrow: 'TikTok / Instagram',
+    tiktok: 'TikTok',
+    instagram: 'Instagram',
+    loading: 'Gönderi açılıyor…',
+    failedTitle: 'Bu gönderi açılamadı',
+    unavailableTitle: 'Bu gönderi kullanılamıyor',
+    unavailableMessage:
+      'Gizli olabilir, kaldırılmış olabilir veya oturum açmayı gerektirebilir. Herkese açık tek gönderiler en iyi çalışır.',
+    shortLinkTitle: 'Tam gönderi bağlantısını aç',
+    shortLinkMessage:
+      'Kısa paylaşım bağlantıları bu cihazda genişletilemiyor. TikTok veya Instagram gönderisinin tam bağlantısını yapıştır.',
+    embedNote:
+      'Resmî tek gönderi yerleştirmesi burada oynar. Akış yok, öneri yok, otomatik oynatma yok.',
+    noFeed: 'Sadece bu gönderi. Akış yok, öneri yok, otomatik oynatma yok.',
+  },
   errors: {
     generic: 'Bir şeyler ters gitti.',
     network: 'Yerel sunucuya ulaşılamadı. mihrab çalışıyor mu kontrol et.',
@@ -257,5 +273,7 @@ export const tr = {
     playlist_failed: 'Bu oynatma listesi yüklenemedi. Birazdan tekrar dene.',
     load_more_failed: 'Devamı yüklenemedi. Tekrar dene.',
     invalid_continuation: 'Bu liste çok bekledi. Baştan başlamak için sayfayı yenile.',
+    external_failed: 'Bu gönderi açılamadı. Gizli olabilir veya oturum açmayı gerektirebilir.',
+    resolve_failed: 'Bağlantı açılamadı.',
   },
 } satisfies Translation;

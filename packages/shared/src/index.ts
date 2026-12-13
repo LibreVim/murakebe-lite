@@ -173,6 +173,25 @@ export const ToolsSchema = z.object({
 
 export type Tools = z.infer<typeof ToolsSchema>;
 
+export const ExternalInfoSchema = z.object({
+  platform: z.enum(['tiktok', 'instagram']),
+  id: z.string(),
+  title: z.string(),
+  uploader: z.string().nullable(),
+  durationSeconds: z.number().nullable(),
+  thumbnail: z.string().nullable(),
+  /** Same-origin, Range-capable proxy for the post's video. */
+  mediaUrl: z.string(),
+});
+
+export type ExternalInfo = z.infer<typeof ExternalInfoSchema>;
+
+export const ResolvedLinkSchema = z.object({
+  url: z.string(),
+});
+
+export type ResolvedLink = z.infer<typeof ResolvedLinkSchema>;
+
 export const YtDlpUpdateSchema = z.object({
   before: z.string().nullable(),
   after: z.string().nullable(),

@@ -12,6 +12,12 @@ import {
   normalizeDownloadHeight,
   prepareDownload,
 } from './download.js';
+import {
+  externalMediaHeaders,
+  getExternalMedia,
+  normalizeExternalUrl,
+  resolveExternal,
+} from './external.js';
 import { InvalidContinuationError } from './pagination.js';
 import {
   getManifest,
@@ -245,7 +251,11 @@ app.get('/api/download/:id', async (request, reply) => {
   const bitrate = normalizeAudioBitrate(query.bitrate);
 
   try {
-    const file = await prepareDownload(id, kind === 'mp3' ? { kind, bitrate } : { kind, height });
+    const sourceUrl = `https://www.youtube.com/watch?v=${id}`;
+    const file = await prepareDownload(
+      sourceUrl,
+      kind === 'mp3' ? { kind, bitrate } : { kind, height },
+    );
     reply.raw.on('close', () => void file.cleanup());
 
     return reply
@@ -262,6 +272,155 @@ app.get('/api/download/:id', async (request, reply) => {
       message: error instanceof Error ? error.message : 'The download could not be prepared.',
     });
   }
+});
+
+app.get('/api/external', async (request, reply) => {
+  const raw = (request.query as { url?: unknown }).url;
+  const link = typeof raw === 'string' ? normalizeExternalUrl(raw) : null;
+  if (!link) {
+    return reply.code(400).send({
+      error: 'invalid_request',
+      message: 'Paste a TikTok or Instagram video link.',
+    });
+  }
+
+  try {
+    return await resolveExternal(link);
+  } catch (error) {
+    request.log.warn({ err: error, url: link.url }, 'external extraction failed');
+    const status = error instanceof StreamUnavailableError ? error.statusCode : 502;
+    return reply.code(status).send({
+      error: 'external_failed',
+      message: error instanceof Error ? error.message : 'This post could not be opened.',
+    });
+  }
+});
+
+app.get('/api/resolve', async (request, reply) => {
+  const raw = (request.query as { url?: unknown }).url;
+  const link = typeof raw === 'string' ? normalizeExternalUrl(raw) : null;
+  if (!link) {
+    return reply.code(400).send({ error: 'invalid_request', message: 'Invalid link' });
+  }
+
+  try {
+    const response = await fetch(link.url, {
+      redirect: 'follow',
+      headers: {
+        'user-agent':
+          'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36',
+      },
+      signal: AbortSignal.timeout(15_000),
+    });
+    void response.body?.cancel();
+    return { url: response.url || link.url };
+  } catch (error) {
+    request.log.warn({ err: error, url: link.url }, 'link resolution failed');
+    return reply
+      .code(502)
+      .send({ error: 'resolve_failed', message: 'The link could not be opened.' });
+  }
+});
+
+app.get('/api/download/external', async (request, reply) => {
+  const query = request.query as {
+    url?: unknown;
+    format?: unknown;
+    height?: unknown;
+    bitrate?: unknown;
+  };
+  const link = typeof query.url === 'string' ? normalizeExternalUrl(query.url) : null;
+  if (!link) {
+    return reply.code(400).send({
+      error: 'invalid_request',
+      message: 'Paste a TikTok or Instagram video link.',
+    });
+  }
+
+  const kind = query.format === 'mp3' ? 'mp3' : 'mp4';
+  const height = normalizeDownloadHeight(query.height);
+  const bitrate = normalizeAudioBitrate(query.bitrate);
+
+  try {
+    const file = await prepareDownload(
+      link.url,
+      kind === 'mp3' ? { kind, bitrate } : { kind, height },
+    );
+    reply.raw.on('close', () => void file.cleanup());
+
+    return reply
+      .header('content-type', file.mimeType)
+      .header('content-length', String(file.size))
+      .header('content-disposition', contentDisposition(file.filename))
+      .header('cache-control', 'no-store')
+      .send(createReadStream(file.path));
+  } catch (error) {
+    request.log.warn({ err: error, url: link.url, kind }, 'external download failed');
+    const status = error instanceof StreamUnavailableError ? error.statusCode : 502;
+    return reply.code(status).send({
+      error: 'download_failed',
+      message: error instanceof Error ? error.message : 'The download could not be prepared.',
+    });
+  }
+});
+
+app.route({
+  method: ['GET', 'HEAD'],
+  url: '/api/external/media/:token',
+  handler: async (request, reply) => {
+    const { token } = request.params as { token: string };
+    const entry = getExternalMedia(token);
+    if (!entry) {
+      return reply.code(404).send({
+        error: 'not_found',
+        message: 'This media link has expired. Reload the post.',
+      });
+    }
+
+    const range = typeof request.headers.range === 'string' ? request.headers.range : undefined;
+    const headers = externalMediaHeaders(entry);
+    if (range) headers.range = range;
+
+    let upstream: Response;
+    try {
+      upstream = await fetch(entry.url, {
+        method: request.method === 'HEAD' ? 'HEAD' : 'GET',
+        headers,
+      });
+    } catch (error) {
+      request.log.warn({ err: error, token }, 'external media request failed');
+      return reply
+        .code(502)
+        .send({ error: 'stream_unavailable', message: 'The post is unavailable.' });
+    }
+
+    if (!upstream.ok && upstream.status !== 206) {
+      return reply.code(502).send({
+        error: 'stream_unavailable',
+        message: 'The post media could not be loaded.',
+      });
+    }
+
+    reply.code(upstream.status);
+    for (const name of [
+      'content-type',
+      'content-length',
+      'content-range',
+      'accept-ranges',
+      'last-modified',
+      'etag',
+    ]) {
+      const value = upstream.headers.get(name);
+      if (value) reply.header(name, value);
+    }
+    reply.header('cache-control', 'private, max-age=600');
+
+    if (request.method === 'HEAD' || !upstream.body) {
+      return reply.send();
+    }
+
+    return reply.send(Readable.fromWeb(upstream.body as Parameters<typeof Readable.fromWeb>[0]));
+  },
 });
 
 app.get('/api/stream/:id', async (request, reply) => {

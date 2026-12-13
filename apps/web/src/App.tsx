@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 
 import { ChannelPage } from '@/pages/ChannelPage';
+import { ExternalPage } from '@/pages/ExternalPage';
 import { HistoryPage } from '@/pages/HistoryPage';
 import { HomePage } from '@/pages/HomePage';
 import { PlaylistPage } from '@/pages/PlaylistPage';
@@ -17,6 +18,7 @@ export function App() {
       <Route path="/channel/:id" element={<ChannelPage />} />
       <Route path="/playlist/:id" element={<PlaylistPage />} />
       <Route path="/watch/:id" element={<WatchPage />} />
+      <Route path="/external" element={<ExternalPage />} />
       <Route path="/history" element={<HistoryPage />} />
       <Route path="/why-clean" element={<WhyCleanPage />} />
       <Route path="/settings" element={<SettingsPage />} />

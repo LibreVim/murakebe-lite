@@ -242,6 +242,22 @@ export const en = {
     source: 'Source code',
     localOnly: 'No account. No feed. Nothing leaves this device except the video you ask for.',
   },
+  external: {
+    eyebrow: 'TikTok / Instagram',
+    tiktok: 'TikTok',
+    instagram: 'Instagram',
+    loading: 'Opening the post…',
+    failedTitle: 'This post could not be opened',
+    unavailableTitle: 'This post is not available',
+    unavailableMessage:
+      'It may be private, removed, or need a signed-in session. Public single posts work best.',
+    shortLinkTitle: 'Open the full post link',
+    shortLinkMessage:
+      'Short share links cannot be expanded on this device. Paste the full TikTok or Instagram post URL.',
+    embedNote:
+      'The official single-post embed plays here. No feed, no recommendations, no autoplay.',
+    noFeed: 'Just this post. No feed, no recommendations, no autoplay.',
+  },
   errors: {
     generic: 'Something went wrong.',
     network: 'The local server could not be reached. Check that mihrab is running.',
@@ -257,6 +273,9 @@ export const en = {
     playlist_failed: 'Could not load this playlist. Try again in a moment.',
     load_more_failed: 'Could not load more. Try again.',
     invalid_continuation: 'This list took too long. Reload the page to start again.',
+    external_failed:
+      'This post could not be opened. It may be private or need a signed-in session.',
+    resolve_failed: 'The link could not be opened.',
   },
 };
 
