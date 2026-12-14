@@ -529,13 +529,16 @@ app.get('/api/stream/:id/media', async (request, reply) => {
 const webDist = fileURLToPath(new URL('../../web/dist', import.meta.url));
 
 if (existsSync(webDist)) {
+  // `wildcard: false` registers one route per file that exists at startup, so a
+  // request for a missing asset falls through to the handler below instead of
+  // being answered with index.html. The bundle is fixed when the app is
+  // packaged, so a startup scan is enough.
   await app.register(fastifyStatic, {
     root: webDist,
-    prefix: '/assets/',
+    prefix: '/',
+    wildcard: false,
     decorateReply: true,
   });
-
-  app.get('/', (_request, reply) => reply.sendFile('index.html'));
 
   app.setNotFoundHandler((request, reply) => {
     if (request.raw.url?.startsWith('/api/')) {
