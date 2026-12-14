@@ -43,7 +43,7 @@ precise or coarse location, and the IP address.
 
 ## Turning it off
 
-Settings → Privacy → **Anonymous usage counter** → *Off*. The choice is stored
+Settings → Privacy → **Anonymous usage counter** → _Off_. The choice is stored
 on the device, survives updates, and no request is sent again. You can also
 reset the identifier at any time, which makes future requests look like a brand
 new install.
