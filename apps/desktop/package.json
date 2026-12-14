@@ -1,0 +1,88 @@
+{
+  "name": "@murakebe/desktop",
+  "private": true,
+  "version": "0.1.1",
+  "description": "murakebe for the desktop",
+  "main": "src/main.cjs",
+  "author": {
+    "name": "Subhan Mammadli",
+    "email": "subhan.mammadli.dev@gmail.com"
+  },
+  "license": "GPL-3.0",
+  "scripts": {
+    "tools": "bash scripts/fetch-tools.sh",
+    "runtime": "node scripts/build-runtime.mjs",
+    "start": "electron .",
+    "dist:linux": "pnpm tools && pnpm runtime && electron-builder --linux AppImage deb",
+    "dist:win": "pnpm runtime && electron-builder --win portable",
+    "dist": "pnpm tools && pnpm runtime && electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.0.12",
+    "esbuild": "^0.28.2"
+  },
+  "build": {
+    "appId": "io.github.subhanmammadli.murakebe",
+    "productName": "Murakebe",
+    "copyright": "Copyright \u00a9 2026 Subhan Mammadli",
+    "artifactName": "Murakebe-${version}-${arch}.${ext}",
+    "directories": {
+      "output": "release",
+      "buildResources": "buildResources"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "runtime",
+        "to": "runtime"
+      },
+      {
+        "from": "vendor",
+        "to": "vendor"
+      }
+    ],
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "AudioVideo",
+      "icon": "buildResources/icon.png",
+      "synopsis": "A quiet, local-first video search app",
+      "description": "Search, watch, leave. No feed, no recommendations, no comments, no autoplay."
+    },
+    "deb": {
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libdrm2",
+        "libgbm1",
+        "libasound2"
+      ]
+    },
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "icon": "buildResources/icon.png"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.video",
+      "icon": "buildResources/icon.png"
+    },
+    "executableName": "murakebe"
+  },
+  "homepage": "https://github.com/subhan-mammadli/murakebe"
+}

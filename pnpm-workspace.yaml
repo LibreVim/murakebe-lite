@@ -16,3 +16,6 @@ minimumReleaseAgeExclude:
   - lucide-react@1.91.0
 allowBuilds:
   esbuild: true
+  electron: true
+  electron-winstaller: true
+  electron-builder: true

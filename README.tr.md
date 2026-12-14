@@ -6,17 +6,23 @@
 [![Lisans: GPL-3.0](https://img.shields.io/badge/lisans-GPL--3.0-blue)](./LICENSE)
 [![Android 8+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](#android)
 
-> Dikkatiniz için sakin bir köşe.
+> Bakmak ile görmek arasında.
 
 Sessiz, yerel-öncelikli bir video arama uygulaması. Ara, izle, çık. Akış yok, öneri yok,
 yorum yok, otomatik oynatma yok.
 
+**Site ve indirmeler: [subhan-mammadli.github.io/murakebe](https://subhan-mammadli.github.io/murakebe/)**
+
 ## İndirme
 
-Android APK'sı her sürüme eklenir:
-[github.com/subhan-mammadli/murakebe/releases/latest](https://github.com/subhan-mammadli/murakebe/releases/latest).
+| Platform     | Dosya                                                                                                         | Notlar                                       |
+| ------------ | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Android 8+   | [`murakebe.apk`](https://github.com/subhan-mammadli/murakebe/releases/latest/download/murakebe.apk)           | ~51 MB, arm64 ve x86_64, Play Store gerekmez |
+| Linux x86_64 | [`Murakebe.AppImage`](https://github.com/subhan-mammadli/murakebe/releases/latest/download/Murakebe.AppImage) | ~190 MB, tek dosya, kurulum yok              |
 
-Masaüstü uygulaması kaynaktan çalışır (`pnpm install && pnpm dev`, aşağıya bakın).
+İki bağlantı da her zaman en son sürümü verir. AppImage `chmod +x` sonrası çalışır;
+içinde `yt-dlp` ve `ffmpeg` taşır, önce hiçbir şey kurmak gerekmez. Windows ve macOS
+sürümleri henüz yayımlanmadı; [apps/desktop](./apps/desktop) klasörüne bakın.
 
 ## Ekran görüntüleri
 
@@ -121,11 +127,30 @@ dokunmadan eklenebilir.
 
 ## Gereksinimler
 
+Yalnızca kaynaktan derlemek için. Yayımlanan AppImage `yt-dlp` ve `ffmpeg` içerir; APK ise
+cihaz içi çıkarıcıyı ve FFmpeg kütüphanelerini taşır.
+
 - Node.js 22+
 - pnpm 12+
 - `yt-dlp` PATH üzerinde (masaüstü akış çözümleme ve indirmeler)
 - `ffmpeg` (masaüstü birleştirme ve MP3 dönüştürme; onsuz MP4 tek akışa düşer)
 - JDK 21 + Android SDK 37 (yalnızca Android derlemeleri)
+
+## Masaüstü uygulaması
+
+`apps/desktop`, aynı Fastify sunucusu ve React arayüzü etrafındaki ince bir Electron
+kabuğudur. Özel bir yerel döngü portunu dinler, `/api/health` yanıtını bekler ve uygulamayı
+tarayıcı sekmesi yerine gerçek bir pencerede gösterir. Pencere kapanınca sunucu da durur.
+
+```sh
+pnpm --filter @murakebe/desktop tools     # yt-dlp ve ffmpeg'i vendor/ içine indirir
+pnpm --filter @murakebe/desktop runtime   # sunucuyu paketler, web derlemesini kopyalar
+pnpm --filter @murakebe/desktop start     # paketlemeden çalıştırır
+pnpm --filter @murakebe/desktop dist      # AppImage: apps/desktop/release/
+```
+
+`yt-dlp` kendini güncellediği için paketteki kopya salt-okunur AppImage'den çalıştırılmaz;
+ilk açılışta yazılabilir kullanıcı verisi klasörüne kopyalanır.
 
 ## Geliştirme
 
@@ -154,7 +179,7 @@ yazılır.
 (`libmp3lame` içeren `audio` paketi) videoyu sesle birleştirir veya MP3'e dönüştürür.
 Tamamlanan dosyalar Android 10+ üzerinde `Downloads/Murakebe` klasörüne düşer; eski sürümler
 uygulamanın harici İndirilenler klasörünü kullanır. FFmpeg kütüphaneleri paketlendiği için
-APK daha büyüktür (yaklaşık 53 MB).
+APK daha büyüktür (yaklaşık 51 MB).
 
 Sürüm derlemesi için Gradle'ı ortam değişkenleriyle bir keystore'a yönlendirin:
 
@@ -173,6 +198,22 @@ kopyalayın. Bu dosyayı oluşturmak `workflow` yetkisi olan bir jeton gerektiri
 (`gh auth refresh -s workflow`). CI derlemelerini imzalamak için dört değeri depo sırları
 olarak ekleyin (`MURAKABE_KEYSTORE_BASE64`, `MURAKABE_KEYSTORE_PASSWORD`, `MURAKABE_KEY_ALIAS`,
 `MURAKABE_KEY_PASSWORD`).
+
+## Gizlilik
+
+murakebe'de hesap yok, akış yok ve kim olduğunuzu bilen bir sunucu yok. Aramalar, videolar,
+kanallar, indirmeler ve izleme geçmişi yalnızca cihazda saklanır.
+
+Tek istisna anonim kullanım sayacıdır: **günde bir istek**; rastgele kurulum kimliği,
+platform, sürüm ve dil gönderilir. Ülke Cloudflare'in kenarında çözülür ve iki harfli kod
+olarak saklanır; IP adresi hiçbir zaman okunmaz, saklanmaz veya günlüğe yazılmaz, kurulum
+kimliği veritabanına ulaşmadan özetlenir. Sayaç varsayılan olarak açıktır ve Ayarlar →
+Gizlilik bölümünde, gönderilen verinin canlı önizlemesinin yanında kapatılabilir. Ham
+satırlar 90 gün sonra silinir.
+
+Tam metin, isteğin tam gövdesiyle birlikte [PRIVACY.md](./PRIVACY.md) dosyasında; worker
+kaynağı [`apps/telemetry`](./apps/telemetry) altında ve uç nokta derleme sırasında
+`VITE_TELEMETRY_ENDPOINT` ile değiştirilebilir.
 
 ## Lisans
 

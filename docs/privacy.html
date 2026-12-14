@@ -1,0 +1,624 @@
+<!doctype html>
+<html lang="tr" data-lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>murakebe — gizlilik</title>
+    <meta
+      name="description"
+      content="murakebe gizlilik bildirimi: günde tek istek, IP adresi toplanmaz, ülke kenarda çıkarılır."
+    />
+    <meta name="theme-color" content="#0b0f14" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="./icon-512.png" />
+    <style>
+      @font-face {
+        font-family: 'Cormorant';
+        font-style: normal;
+        font-weight: 400;
+        font-display: swap;
+        src: url('./fonts/cormorant-400.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Cormorant';
+        font-style: normal;
+        font-weight: 500;
+        font-display: swap;
+        src: url('./fonts/cormorant-500.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Cormorant';
+        font-style: normal;
+        font-weight: 600;
+        font-display: swap;
+        src: url('./fonts/cormorant-600.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Geist';
+        font-style: normal;
+        font-weight: 100 900;
+        font-display: swap;
+        src: url('./fonts/geist.woff2') format('woff2-variations');
+      }
+
+      @font-face {
+        font-family: 'Naskh';
+        font-style: normal;
+        font-weight: 400;
+        font-display: swap;
+        src: url('./fonts/naskh-arabic-400.woff2') format('woff2');
+      }
+
+      :root {
+        --ink: #0b0f14;
+        --ink-2: #0e141c;
+        --surface: #121a23;
+        --line: #24303d;
+        --line-soft: #1a232d;
+        --gold: #c9a45c;
+        --gold-bright: #e2c489;
+        --turquoise: #2f8f86;
+        --paper: #ece5d6;
+        --muted: #9aa4b1;
+        --faint: #6d7885;
+        --serif: 'Cormorant', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+        --sans: 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+
+      body {
+        margin: 0;
+        background:
+          radial-gradient(120% 70% at 50% -10%, rgba(47, 143, 134, 0.14), transparent 60%),
+          radial-gradient(90% 60% at 100% 0%, rgba(201, 164, 92, 0.08), transparent 55%),
+          var(--ink);
+        color: var(--paper);
+        font-family: var(--sans);
+        font-size: 16px;
+        line-height: 1.72;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      body::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 0;
+        opacity: 0.5;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23c9a45c' stroke-opacity='0.07' stroke-width='1'%3E%3Crect x='35' y='35' width='50' height='50'/%3E%3Crect x='35' y='35' width='50' height='50' transform='rotate(45 60 60)'/%3E%3Ccircle cx='60' cy='60' r='12'/%3E%3Ccircle cx='0' cy='0' r='24'/%3E%3Ccircle cx='120' cy='0' r='24'/%3E%3Ccircle cx='0' cy='120' r='24'/%3E%3Ccircle cx='120' cy='120' r='24'/%3E%3C/g%3E%3C/svg%3E");
+        mask-image: linear-gradient(to bottom, black 0%, black 45%, transparent 92%);
+      }
+
+      a { color: var(--gold-bright); text-decoration: none; }
+      a:hover { color: var(--paper); }
+
+      .page-frame {
+        position: relative;
+        z-index: 1;
+        max-width: 1240px;
+        margin: 18px auto;
+        padding: 0 10px;
+      }
+
+      .frame-inner {
+        border: 1px solid rgba(201, 164, 92, 0.24);
+        border-radius: 3px;
+        padding: 28px 0 0;
+        box-shadow: inset 0 0 0 5px rgba(11, 15, 20, 0.9), inset 0 0 60px rgba(0, 0, 0, 0.5);
+        position: relative;
+      }
+
+      .corner {
+        position: absolute;
+        width: 74px;
+        height: 74px;
+        color: rgba(201, 164, 92, 0.5);
+        pointer-events: none;
+      }
+      .corner.tl { top: -1px; left: -1px; }
+      .corner.tr { top: -1px; right: -1px; transform: scaleX(-1); }
+      .corner.bl { bottom: -1px; left: -1px; transform: scaleY(-1); }
+      .corner.br { bottom: -1px; right: -1px; transform: scale(-1, -1); }
+
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        width: min(1080px, 100% - 48px);
+        margin-inline: auto;
+        padding-bottom: 22px;
+      }
+
+      .brand { display: flex; align-items: center; gap: 12px; color: var(--paper); }
+      .brand img { width: 34px; height: 34px; border-radius: 8px; }
+      .brand-name { font-family: var(--serif); font-size: 25px; letter-spacing: -0.02em; line-height: 1; }
+
+      .brand-ar {
+        font-family: 'Naskh', 'Noto Naskh Arabic', serif;
+        font-size: 19px;
+        color: var(--gold);
+        margin-inline-start: 2px;
+        opacity: 0.9;
+      }
+
+      .header-tools { display: flex; align-items: center; gap: 14px; font-size: 12.5px; }
+
+      .lang {
+        display: inline-flex;
+        margin: 0;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 2px;
+        background: rgba(18, 26, 35, 0.6);
+      }
+
+      .lang button {
+        appearance: none;
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        font: inherit;
+        font-size: 11.5px;
+        letter-spacing: 0.06em;
+        padding: 5px 12px;
+        border-radius: 999px;
+        cursor: pointer;
+        transition: color 0.2s, background 0.2s;
+      }
+
+      .lang button[aria-pressed='true'] {
+        background: rgba(201, 164, 92, 0.9);
+        color: #0b0f14;
+        font-weight: 600;
+      }
+
+      .ghost { color: var(--muted); font-size: 12.5px; }
+      .ghost:hover { color: var(--gold-bright); }
+
+      .rule {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        width: min(1080px, 100% - 48px);
+        margin-inline: auto;
+        color: rgba(201, 164, 92, 0.45);
+      }
+      .rule::before,
+      .rule::after {
+        content: '';
+        flex: 1;
+        height: 1px;
+        background: linear-gradient(to right, transparent, rgba(201, 164, 92, 0.35), transparent);
+      }
+      .rule svg { width: 15px; height: 15px; }
+
+      main {
+        width: min(820px, 100% - 48px);
+        margin-inline: auto;
+        padding: 56px 0 20px;
+      }
+
+      .eyebrow {
+        font-size: 11px;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        color: var(--gold);
+        opacity: 0.85;
+      }
+
+      h1 {
+        font-family: var(--serif);
+        font-weight: 500;
+        font-size: clamp(34px, 5.4vw, 56px);
+        line-height: 1.05;
+        letter-spacing: -0.02em;
+        margin: 12px 0 0;
+        text-wrap: balance;
+      }
+
+      h1 em { font-style: italic; color: var(--gold-bright); }
+
+      .lead {
+        margin: 18px 0 0;
+        color: var(--muted);
+        font-size: 15.5px;
+        max-width: 62ch;
+      }
+
+      h2 {
+        font-family: var(--serif);
+        font-weight: 500;
+        font-size: 26px;
+        letter-spacing: -0.01em;
+        margin: 52px 0 0;
+        padding-top: 26px;
+        border-top: 1px solid var(--line-soft);
+      }
+
+      h2:first-of-type { border-top: 0; padding-top: 0; }
+
+      p { margin: 12px 0 0; color: var(--muted); }
+      p strong { color: var(--paper); font-weight: 600; }
+
+      ul { margin: 14px 0 0; padding-inline-start: 20px; color: var(--muted); }
+      li { margin-bottom: 8px; }
+      li strong { color: var(--paper); font-weight: 600; }
+
+      pre {
+        margin: 20px 0 0;
+        padding: 18px 20px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: #0a0e13;
+        color: #cfe3e0;
+        font-size: 12.5px;
+        line-height: 1.65;
+        overflow-x: auto;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      pre .k { color: var(--gold-bright); }
+      pre .c { color: var(--faint); }
+
+      .note {
+        margin-top: 22px;
+        padding: 16px 18px;
+        border: 1px solid rgba(201, 164, 92, 0.24);
+        border-left: 2px solid var(--gold);
+        border-radius: 8px;
+        background: rgba(18, 26, 35, 0.6);
+        font-size: 13.5px;
+        color: var(--muted);
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 40px;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 11px 20px;
+        border-radius: 999px;
+        font-size: 13px;
+        font-weight: 500;
+        border: 1px solid rgba(201, 164, 92, 0.35);
+        color: var(--paper);
+        background: rgba(201, 164, 92, 0.06);
+        transition: border-color 0.2s, color 0.2s;
+      }
+      .btn:hover { border-color: var(--gold); color: var(--gold-bright); }
+      .btn-muted { border-color: var(--line); color: var(--muted); }
+      .btn-muted:hover { border-color: var(--muted); color: var(--paper); }
+
+      footer {
+        border-top: 1px solid var(--line-soft);
+        margin-top: 56px;
+        padding: 26px 0 40px;
+        color: var(--faint);
+        font-size: 12px;
+      }
+
+      .footer-inner {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px 28px;
+        align-items: center;
+        justify-content: space-between;
+        width: min(1080px, 100% - 48px);
+        margin-inline: auto;
+      }
+
+      .footer-links { display: flex; flex-wrap: wrap; gap: 18px; }
+
+      html[data-lang='tr'] .en,
+      html[data-lang='en'] .tr { display: none; }
+
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page-frame">
+      <div class="frame-inner">
+        <svg class="corner tl" viewBox="0 0 74 74" aria-hidden="true" fill="none" stroke="currentColor">
+          <path d="M74 4H18a14 14 0 0 0-14 14v56" />
+          <path d="M74 12H22a10 10 0 0 0-10 10v52" opacity=".55" />
+          <path d="M14 24l7 7-7 7-7-7z" opacity=".8" />
+        </svg>
+        <svg class="corner tr" viewBox="0 0 74 74" aria-hidden="true" fill="none" stroke="currentColor">
+          <path d="M74 4H18a14 14 0 0 0-14 14v56" />
+          <path d="M74 12H22a10 10 0 0 0-10 10v52" opacity=".55" />
+          <path d="M14 24l7 7-7 7-7-7z" opacity=".8" />
+        </svg>
+        <svg class="corner bl" viewBox="0 0 74 74" aria-hidden="true" fill="none" stroke="currentColor">
+          <path d="M74 4H18a14 14 0 0 0-14 14v56" />
+          <path d="M74 12H22a10 10 0 0 0-10 10v52" opacity=".55" />
+          <path d="M14 24l7 7-7 7-7-7z" opacity=".8" />
+        </svg>
+        <svg class="corner br" viewBox="0 0 74 74" aria-hidden="true" fill="none" stroke="currentColor">
+          <path d="M74 4H18a14 14 0 0 0-14 14v56" />
+          <path d="M74 12H22a10 10 0 0 0-10 10v52" opacity=".55" />
+          <path d="M14 24l7 7-7 7-7-7z" opacity=".8" />
+        </svg>
+
+        <header>
+          <a class="brand" href="./">
+            <img src="./icon-512.png" alt="" width="34" height="34" />
+            <span class="brand-name">murakebe</span>
+            <span class="brand-ar" lang="ar" dir="rtl">مراقبة</span>
+          </a>
+          <div class="header-tools">
+            <a class="ghost" href="./"><span class="tr">Ana sayfa</span><span class="en">Home</span></a>
+            <a class="ghost" href="https://github.com/subhan-mammadli/murakebe">GitHub</a>
+            <fieldset class="lang" aria-label="Language">
+              <button type="button" data-set-lang="tr" aria-pressed="true">TR</button>
+              <button type="button" data-set-lang="en" aria-pressed="false">EN</button>
+            </fieldset>
+          </div>
+        </header>
+
+        <div class="rule" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 1l2.6 6.2L21 4.6l-2.8 6.1L24 12l-5.8 1.3L21 19.4l-6.4-2.6L12 23l-2.6-6.2L3 19.4l2.8-6.1L0 12l5.8-1.3L3 4.6l6.4 2.6z" opacity=".8" />
+          </svg>
+        </div>
+
+        <main>
+          <p class="eyebrow">
+            <span class="tr">Gizlilik · v0.1.1</span>
+            <span class="en">Privacy · v0.1.1</span>
+          </p>
+          <h1>
+            <span class="tr">Ne topladığımızı <em>açıkça</em> yazıyoruz.</span>
+            <span class="en">We write down <em>exactly</em> what we collect.</span>
+          </h1>
+          <p class="lead">
+            <span class="tr">
+              murakebe'de hesap yok, akış yok, öneri yok. Arama terimlerin, izlediğin videolar,
+              kanallar, indirmeler ve izleme geçmişin cihazından çıkmaz. Tek istisna aşağıdaki
+              anonim kullanım sayacıdır ve bu sayfa onu tamamen anlatır.
+            </span>
+            <span class="en">
+              murakebe has no account, no feed, no recommendations. Your search terms, watched
+              videos, channels, downloads and watch history never leave your device. The one
+              exception is the anonymous usage counter below, and this page describes it in full.
+            </span>
+          </p>
+
+          <h2>
+            <span class="tr">Anonim kullanım sayacı</span>
+            <span class="en">The anonymous usage counter</span>
+          </h2>
+          <p>
+            <span class="tr">
+              Uygulama <strong>günde en fazla bir istek</strong> gönderir; amaç yalnızca iki soruyu
+              yanıtlamak: kaç kişi kullanıyor ve hangi ülkelerde. İsteğin tamamı şudur:
+            </span>
+            <span class="en">
+              The app sends <strong>at most one request per day</strong>, only to answer two
+              questions: how many people use it, and in which countries. The request is exactly
+              this:
+            </span>
+          </p>
+
+          <pre><span class="k">POST</span> /v1/ping
+{
+  <span class="k">"install"</span>: "4f0f0b0e-6c3a-4f4a-9a63-2b1f0f5f9b3e",
+  <span class="k">"platform"</span>: "android",
+  <span class="k">"version"</span>: "0.1.1",
+  <span class="k">"locale"</span>: "tr"
+}
+
+<span class="c">// sunucunun eklediği tek alan · the only field the server adds</span>
+{ <span class="k">"country"</span>: "TR" }   <span class="c">// kenarda çıkarılır, IP saklanmaz</span></pre>
+
+          <ul>
+            <li>
+              <span class="tr"><strong>install</strong> — ilk açılışta üretilen rastgele bir kimlik. Sana, cihazına veya bir hesaba bağlı değildir.</span>
+              <span class="en"><strong>install</strong> — a random id generated on first launch. Not tied to you, your device, or any account.</span>
+            </li>
+            <li>
+              <span class="tr"><strong>platform</strong> — android, linux, windows, macos veya web.</span>
+              <span class="en"><strong>platform</strong> — android, linux, windows, macos or web.</span>
+            </li>
+            <li>
+              <span class="tr"><strong>version</strong> — eski sürümlerin fark edilebilmesi için uygulama sürümü.</span>
+              <span class="en"><strong>version</strong> — the app version, so old versions can be noticed.</span>
+            </li>
+            <li>
+              <span class="tr"><strong>locale</strong> — arayüz dili.</span>
+              <span class="en"><strong>locale</strong> — the interface language.</span>
+            </li>
+          </ul>
+
+          <p>
+            <span class="tr">
+              Sunucu kendi tarafında tek bir alan ekler: <strong>ülke</strong> (TR gibi iki harfli
+              bir kod). Bu kod, istek uygulamaya ulaşmadan önce Cloudflare'in kenarında çözülür.
+              IP adresi kodumuz tarafından hiçbir zaman okunmaz, saklanmaz, günlüğe yazılmaz ve
+              veritabanına işlenmez. Kurulum kimliği veritabanına yazılmadan önce gizli bir
+              anahtarla özetlenir; tam bir veritabanı sızıntısı bile bir cihazı tanımlamaya yetmez.
+            </span>
+            <span class="en">
+              The server adds one field of its own: the <strong>country</strong> (a two-letter code
+              such as TR). It is resolved at Cloudflare's edge before the request reaches the
+              application. The IP address is never read by our code, never stored, never logged,
+              and never written to a database. The install id is hashed with a secret key before
+              storage, so even a full database leak cannot identify a device.
+            </span>
+          </p>
+
+          <h2>
+            <span class="tr">Asla toplanmayanlar</span>
+            <span class="en">What is never collected</span>
+          </h2>
+          <p>
+            <span class="tr">
+              Arama sorguları, video adları veya kimlikleri, kanallar, oynatma listeleri, izleme
+              geçmişi, izleme konumları, indirmeler, dosya adları, cihaz modeli, reklam kimlikleri,
+              e-posta, kesin veya yaklaşık konum ve IP adresi.
+            </span>
+            <span class="en">
+              Search queries, video titles or IDs, channels, playlists, watch history, watch
+              positions, downloads, file names, device model, advertising identifiers, e-mail,
+              precise or coarse location, and the IP address.
+            </span>
+          </p>
+
+          <h2>
+            <span class="tr">Kapatmak</span>
+            <span class="en">Turning it off</span>
+          </h2>
+          <p>
+            <span class="tr">
+              Ayarlar → Gizlilik → <strong>Anonim kullanım sayacı</strong> → <em>Kapalı</em>.
+              Seçim cihazda saklanır, güncellemelerden sonra da geçerlidir ve bir daha istek
+              gönderilmez. İstediğin an kimliği de sıfırlayabilirsin; bundan sonraki istekler yepyeni
+              bir kurulum gibi görünür.
+            </span>
+            <span class="en">
+              Settings → Privacy → <strong>Anonymous usage counter</strong> → <em>Off</em>. The
+              choice is stored on the device, survives updates, and no request is sent again. You
+              can also reset the identifier at any time, which makes future requests look like a
+              brand new install.
+            </span>
+          </p>
+
+          <h2>
+            <span class="tr">Saklama süresi</span>
+            <span class="en">Retention</span>
+          </h2>
+          <p>
+            <span class="tr">
+              Günlük ham satırlar <strong>90 gün</strong> sonra otomatik olarak silinir. Bu süre
+              boyunca yalnızca günlük sayı, ülke kodu, platform, sürüm ve dil tutulur; daha eskisi
+              yaşamaz.
+            </span>
+            <span class="en">
+              Raw daily rows are deleted automatically after <strong>90 days</strong>. Only the
+              daily count, the country code, the platform, the version and the language are kept
+              for that long; nothing older survives.
+            </span>
+          </p>
+
+          <h2>
+            <span class="tr">Altyapı</span>
+            <span class="en">Infrastructure</span>
+          </h2>
+          <p>
+            <span class="tr">
+              Sayaç, Cloudflare Workers ve D1 ücretsiz katmanında çalışır. Cloudflare o istek için
+              veri işleyicidir. Worker kaynak kodu
+              <a href="https://github.com/subhan-mammadli/murakebe/tree/main/apps/telemetry">apps/telemetry</a>
+              altındadır ve kendi sunucunda çalıştırılabilir; uygulamanın uç noktası derleme
+              sırasında <code>VITE_TELEMETRY_ENDPOINT</code> ile değiştirilebilir.
+            </span>
+            <span class="en">
+              The counter runs on a Cloudflare Worker with a D1 database, in the free tier.
+              Cloudflare is the data processor for that request. The worker source is in
+              <a href="https://github.com/subhan-mammadli/murakebe/tree/main/apps/telemetry">apps/telemetry</a>
+              and can be self-hosted; the app's endpoint is configurable with
+              <code>VITE_TELEMETRY_ENDPOINT</code> at build time.
+            </span>
+          </p>
+
+          <h2>
+            <span class="tr">Hukuki not</span>
+            <span class="en">Legal note</span>
+          </h2>
+          <p>
+            <span class="tr">
+              IP adresi KVKK ve GDPR kapsamında kişisel veridir. Biz onu hiç işlememeyi seçtik:
+              ülke çözümlemesi CDN kenarında yapılır, uygulama adresi hiçbir zaman görmez veya
+              saklamaz. Bir isteğin bu sayfanın anlatmadığı bir biçimde bize ulaştığını
+              düşünüyorsan bir sorun bildir; hata olarak ele alınır.
+            </span>
+            <span class="en">
+              An IP address is personal data under the GDPR and under KVKK. We avoid handling it at
+              all: the country resolution happens at the CDN edge, and the application never sees or
+              stores the address. If you believe a request reached us in a way this page does not
+              describe, open an issue and it will be treated as a bug.
+            </span>
+          </p>
+
+          <div class="note">
+            <span class="tr">
+              Bu sayfa <code>PRIVACY.md</code> dosyasının çevirisidir; ikisi aynı metni anlatır.
+              Sayaç varsayılan olarak açıktır ve tek tıkla kapatılabilir.
+            </span>
+            <span class="en">
+              This page mirrors <code>PRIVACY.md</code>; both describe the same thing. The counter
+              is on by default and can be switched off with one tap.
+            </span>
+          </div>
+
+          <div class="actions">
+            <a class="btn" href="./">
+              <span class="tr">← Ana sayfa</span><span class="en">← Home</span>
+            </a>
+            <a class="btn btn-muted" href="https://github.com/subhan-mammadli/murakebe/blob/main/PRIVACY.md">
+              <span class="tr">PRIVACY.md</span><span class="en">PRIVACY.md</span>
+            </a>
+            <a class="btn btn-muted" href="https://github.com/subhan-mammadli/murakebe/tree/main/apps/telemetry">
+              <span class="tr">Worker kaynağı</span><span class="en">Worker source</span>
+            </a>
+          </div>
+        </main>
+
+        <footer>
+          <div class="footer-inner">
+            <div>
+              <span class="tr">GPL-3.0 · kaynak açık · dua ile</span>
+              <span class="en">GPL-3.0 · open source · with care</span>
+            </div>
+            <div class="footer-links">
+              <a href="./"><span class="tr">Ana sayfa</span><span class="en">Home</span></a>
+              <a href="https://github.com/subhan-mammadli/murakebe">GitHub</a>
+              <a href="https://github.com/subhan-mammadli/murakebe/releases">Releases</a>
+            </div>
+          </div>
+        </footer>
+      </div>
+    </div>
+
+    <script>
+      (() => {
+        const root = document.documentElement;
+        const buttons = [...document.querySelectorAll('[data-set-lang]')];
+        const apply = (lang) => {
+          root.dataset.lang = lang;
+          root.lang = lang;
+          for (const button of buttons) {
+            button.setAttribute('aria-pressed', String(button.dataset.setLang === lang));
+          }
+          try {
+            localStorage.setItem('murakebe-site-lang', lang);
+          } catch {
+            /* private mode */
+          }
+        };
+        let initial = 'tr';
+        try {
+          const stored = localStorage.getItem('murakebe-site-lang');
+          if (stored === 'tr' || stored === 'en') initial = stored;
+          else if (!/^tr/i.test(navigator.language)) initial = 'en';
+        } catch {
+          /* keep Turkish */
+        }
+        apply(initial);
+        for (const button of buttons) {
+          button.addEventListener('click', () => apply(button.dataset.setLang));
+        }
+      })();
+    </script>
+  </body>
+</html>

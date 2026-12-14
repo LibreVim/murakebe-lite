@@ -6,17 +6,23 @@
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](./LICENSE)
 [![Android 8+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](#android)
 
-> A niche for your attention.
+> Between looking and seeing.
 
 A quiet, local-first video search app. Search, watch, leave. No feed, no recommendations,
 no comments, no autoplay.
 
+**Site and downloads: [subhan-mammadli.github.io/murakebe](https://subhan-mammadli.github.io/murakebe/)**
+
 ## Download
 
-The Android APK is attached to every release:
-[github.com/subhan-mammadli/murakebe/releases/latest](https://github.com/subhan-mammadli/murakebe/releases/latest).
+| Platform     | File                                                                                                          | Notes                                          |
+| ------------ | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Android 8+   | [`murakebe.apk`](https://github.com/subhan-mammadli/murakebe/releases/latest/download/murakebe.apk)           | ~51 MB, arm64 and x86_64, no Play Store needed |
+| Linux x86_64 | [`Murakebe.AppImage`](https://github.com/subhan-mammadli/murakebe/releases/latest/download/Murakebe.AppImage) | ~190 MB, one file, no installation             |
 
-The desktop app runs from source (`pnpm install && pnpm dev`, see below).
+Both links always point at the newest release. The AppImage is executable after
+`chmod +x`; it carries `yt-dlp` and `ffmpeg` inside, so nothing has to be installed first.
+Windows and macOS builds are not published yet; see [apps/desktop](./apps/desktop).
 
 ## Screenshots
 
@@ -119,11 +125,30 @@ without touching layout code.
 
 ## Requirements
 
+Only for building from source. The published AppImage already contains `yt-dlp` and
+`ffmpeg`, and the APK contains the on-device extractor and FFmpeg libraries.
+
 - Node.js 22+
 - pnpm 12+
 - `yt-dlp` on the PATH (desktop stream resolution and downloads)
 - `ffmpeg` (desktop merges and MP3 conversion; MP4 falls back to a single stream without it)
 - JDK 21 + Android SDK 37 (Android builds only)
+
+## Desktop app
+
+`apps/desktop` is a thin Electron shell around the same Fastify server and React
+interface. It listens on a private loopback port, waits for `/api/health`, and shows the
+app in a real window rather than a browser tab. Closing the window stops the server.
+
+```sh
+pnpm --filter @murakebe/desktop tools     # fetch yt-dlp and ffmpeg into vendor/
+pnpm --filter @murakebe/desktop runtime   # bundle the server and copy the web build
+pnpm --filter @murakebe/desktop start     # run it unpackaged
+pnpm --filter @murakebe/desktop dist      # AppImage in apps/desktop/release/
+```
+
+`yt-dlp` updates itself, so the packaged copy is seeded into the writable user-data
+directory on first launch instead of being run from the read-only AppImage.
 
 ## Development
 
@@ -150,7 +175,7 @@ The debug APK is written to `apps/android/android/app/build/outputs/apk/debug/ap
 Downloads run on device too: NewPipeExtractor yields the streams, OkHttp fetches them,
 and FFmpegKit (the `audio` package with libmp3lame) merges video with audio or converts to
 MP3. Finished files land in `Downloads/Murakebe` on Android 10+; older releases use the
-app's external Downloads folder. The APK is larger (about 53 MB) because the FFmpeg
+app's external Downloads folder. The APK is larger (about 51 MB) because the FFmpeg
 libraries are bundled.
 
 For a release build, point Gradle at a keystore through environment variables:
@@ -169,6 +194,22 @@ to `.github/workflows/android.yml` to build and attach the APK whenever a `v*` t
 Creating that file needs a token with the `workflow` scope (`gh auth refresh -s workflow`).
 Add the four values as repository secrets (`MURAKABE_KEYSTORE_BASE64`,
 `MURAKABE_KEYSTORE_PASSWORD`, `MURAKABE_KEY_ALIAS`, `MURAKABE_KEY_PASSWORD`) to sign CI builds.
+
+## Privacy
+
+murakebe has no account, no feed, and no server that knows who you are. Searches, videos,
+channels, downloads and watch history are stored locally and nowhere else.
+
+The one exception is an anonymous usage counter: **one request per day** carrying a random
+install id, the platform, the version and the language. The country is resolved at
+Cloudflare's edge and stored as a two-letter code; the IP address is never read, stored or
+logged, and the install id is hashed before it reaches the database. It is on by default
+and has an off switch in Settings → Privacy, next to a live preview of the exact payload.
+Raw rows are deleted after 90 days.
+
+The full text, including the exact request body, is in [PRIVACY.md](./PRIVACY.md), the
+worker source is in [`apps/telemetry`](./apps/telemetry), and the endpoint can be replaced
+at build time with `VITE_TELEMETRY_ENDPOINT`.
 
 ## License
 

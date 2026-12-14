@@ -1,0 +1,1010 @@
+<!doctype html>
+<html lang="tr" data-lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>murakebe — bakmak ile görmek arasında</title>
+    <meta
+      name="description"
+      content="murakebe: sakin, yerel öncelikli bir video arama uygulaması. Akış yok, öneri yok, yorum yok, otomatik oynatma yok. Android ve Linux için ücretsiz, açık kaynak."
+    />
+    <meta name="theme-color" content="#0b0f14" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="./icon-512.png" />
+    <meta property="og:title" content="murakebe" />
+    <meta property="og:description" content="Bakmak ile görmek arasında. Akış yok, öneri yok, gürültü yok." />
+    <meta property="og:image" content="./screenshots/search.png" />
+    <style>
+      @font-face {
+        font-family: 'Cormorant';
+        font-style: normal;
+        font-weight: 400;
+        font-display: swap;
+        src: url('./fonts/cormorant-400.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Cormorant';
+        font-style: normal;
+        font-weight: 500;
+        font-display: swap;
+        src: url('./fonts/cormorant-500.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Cormorant';
+        font-style: normal;
+        font-weight: 600;
+        font-display: swap;
+        src: url('./fonts/cormorant-600.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Geist';
+        font-style: normal;
+        font-weight: 100 900;
+        font-display: swap;
+        src: url('./fonts/geist.woff2') format('woff2-variations');
+      }
+      @font-face {
+        font-family: 'Naskh';
+        font-style: normal;
+        font-weight: 400;
+        font-display: swap;
+        src: url('./fonts/naskh-arabic-400.woff2') format('woff2');
+      }
+
+      :root {
+        --ink: #0b0f14;
+        --ink-2: #0e141c;
+        --surface: #121a23;
+        --line: #24303d;
+        --line-soft: #1a232d;
+        --gold: #c9a45c;
+        --gold-bright: #e2c489;
+        --turquoise: #2f8f86;
+        --paper: #ece5d6;
+        --muted: #9aa4b1;
+        --faint: #6d7885;
+        --serif: 'Cormorant', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+        --sans: 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+        --arabic: 'Naskh', 'Noto Naskh Arabic', serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        background:
+          radial-gradient(120% 70% at 50% -10%, rgba(47, 143, 134, 0.14), transparent 60%),
+          radial-gradient(90% 60% at 100% 0%, rgba(201, 164, 92, 0.08), transparent 55%),
+          var(--ink);
+        color: var(--paper);
+        font-family: var(--sans);
+        font-size: 16px;
+        line-height: 1.65;
+        -webkit-font-smoothing: antialiased;
+        position: relative;
+      }
+
+      /* The girih field: two squares and a ring per tile, barely there. */
+      body::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 0;
+        opacity: 0.5;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23c9a45c' stroke-opacity='0.07' stroke-width='1'%3E%3Crect x='35' y='35' width='50' height='50'/%3E%3Crect x='35' y='35' width='50' height='50' transform='rotate(45 60 60)'/%3E%3Ccircle cx='60' cy='60' r='12'/%3E%3Ccircle cx='0' cy='0' r='24'/%3E%3Ccircle cx='120' cy='0' r='24'/%3E%3Ccircle cx='0' cy='120' r='24'/%3E%3Ccircle cx='120' cy='120' r='24'/%3E%3C/g%3E%3C/svg%3E");
+        mask-image: linear-gradient(to bottom, black 0%, black 45%, transparent 92%);
+      }
+
+      .wrap {
+        position: relative;
+        z-index: 1;
+        width: min(1080px, 100% - 40px);
+        margin-inline: auto;
+      }
+
+      a {
+        color: var(--gold-bright);
+        text-decoration: none;
+      }
+
+      a:hover {
+        color: var(--paper);
+      }
+
+      /* ---------- frame ---------- */
+
+      .page-frame {
+        position: relative;
+        z-index: 1;
+        max-width: 1240px;
+        margin: 18px auto;
+        padding: 0 10px;
+      }
+
+      .frame-inner {
+        border: 1px solid rgba(201, 164, 92, 0.24);
+        border-radius: 3px;
+        padding: 28px 0 0;
+        box-shadow: inset 0 0 0 5px rgba(11, 15, 20, 0.9), inset 0 0 60px rgba(0, 0, 0, 0.5);
+        position: relative;
+      }
+
+      .corner {
+        position: absolute;
+        width: 74px;
+        height: 74px;
+        color: rgba(201, 164, 92, 0.5);
+        pointer-events: none;
+      }
+      .corner.tl { top: -1px; left: -1px; }
+      .corner.tr { top: -1px; right: -1px; transform: scaleX(-1); }
+      .corner.bl { bottom: -1px; left: -1px; transform: scaleY(-1); }
+      .corner.br { bottom: -1px; right: -1px; transform: scale(-1, -1); }
+
+      /* ---------- header ---------- */
+
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        width: min(1080px, 100% - 48px);
+        margin-inline: auto;
+        padding-bottom: 22px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        color: var(--paper);
+      }
+
+      .brand img {
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+      }
+
+      .brand-name {
+        font-family: var(--serif);
+        font-size: 25px;
+        letter-spacing: -0.02em;
+        line-height: 1;
+      }
+
+      .brand-ar {
+        font-family: var(--arabic);
+        font-size: 20px;
+        color: var(--gold);
+        margin-inline-start: 2px;
+        opacity: 0.9;
+      }
+
+      .header-tools {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        font-size: 12.5px;
+      }
+
+      .lang {
+        display: inline-flex;
+        margin: 0;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 2px;
+        background: rgba(18, 26, 35, 0.6);
+      }
+
+      .lang button {
+        appearance: none;
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        font: inherit;
+        font-size: 11.5px;
+        letter-spacing: 0.06em;
+        padding: 5px 12px;
+        border-radius: 999px;
+        cursor: pointer;
+        transition: color 0.2s, background 0.2s;
+      }
+
+      .lang button[aria-pressed='true'] {
+        background: rgba(201, 164, 92, 0.9);
+        color: #0b0f14;
+        font-weight: 600;
+      }
+
+      .ghost {
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+      .ghost:hover { color: var(--gold-bright); }
+
+      .rule {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        width: min(1080px, 100% - 48px);
+        margin-inline: auto;
+        color: rgba(201, 164, 92, 0.45);
+      }
+      .rule::before,
+      .rule::after {
+        content: '';
+        flex: 1;
+        height: 1px;
+        background: linear-gradient(to right, transparent, rgba(201, 164, 92, 0.35), transparent);
+      }
+      .rule svg { width: 15px; height: 15px; }
+
+      /* ---------- hero ---------- */
+
+      .hero {
+        padding: 64px 0 26px;
+        text-align: center;
+      }
+
+      .eyebrow {
+        font-size: 11px;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        color: var(--gold);
+        opacity: 0.85;
+      }
+
+      h1 {
+        font-family: var(--serif);
+        font-weight: 500;
+        font-size: clamp(40px, 7vw, 76px);
+        line-height: 1.02;
+        letter-spacing: -0.025em;
+        margin: 18px auto 0;
+        max-width: 15ch;
+        text-wrap: balance;
+      }
+
+      h1 em {
+        font-style: italic;
+        color: var(--gold-bright);
+      }
+
+      .hero p.lead {
+        max-width: 46ch;
+        margin: 22px auto 0;
+        color: var(--muted);
+        font-size: clamp(15px, 1.7vw, 17px);
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 12px;
+        margin-top: 32px;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 13px 22px;
+        border-radius: 999px;
+        font-size: 13.5px;
+        font-weight: 500;
+        letter-spacing: 0.01em;
+        border: 1px solid transparent;
+        transition: transform 0.15s, background 0.2s, border-color 0.2s, color 0.2s;
+      }
+
+      .btn:hover { transform: translateY(-1px); }
+
+      .btn-primary {
+        background: linear-gradient(180deg, var(--gold-bright), var(--gold));
+        color: #17120a;
+        box-shadow: 0 10px 30px rgba(201, 164, 92, 0.16);
+      }
+      .btn-primary:hover { color: #17120a; }
+
+      .btn-secondary {
+        border-color: rgba(201, 164, 92, 0.35);
+        color: var(--paper);
+        background: rgba(201, 164, 92, 0.06);
+      }
+      .btn-secondary:hover { border-color: var(--gold); color: var(--gold-bright); }
+
+      .btn-muted {
+        color: var(--muted);
+        border-color: var(--line);
+      }
+      .btn-muted:hover { color: var(--paper); border-color: var(--muted); }
+
+      .meta-line {
+        margin-top: 18px;
+        font-size: 11.5px;
+        color: var(--faint);
+        letter-spacing: 0.04em;
+      }
+
+      /* ---------- values ---------- */
+
+      .values {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 1px;
+        background: var(--line-soft);
+        border: 1px solid var(--line-soft);
+        margin-top: 54px;
+      }
+
+      .value {
+        background: var(--ink-2);
+        padding: 18px 20px;
+        text-align: center;
+      }
+
+      .value strong {
+        display: block;
+        font-family: var(--serif);
+        font-size: 19px;
+        font-weight: 500;
+        color: var(--gold-bright);
+      }
+
+      .value span {
+        display: block;
+        margin-top: 2px;
+        font-size: 11.5px;
+        color: var(--muted);
+      }
+
+      /* ---------- sections ---------- */
+
+      section.block {
+        padding: 76px 0;
+      }
+
+      h2 {
+        font-family: var(--serif);
+        font-weight: 500;
+        font-size: clamp(28px, 3.6vw, 40px);
+        letter-spacing: -0.02em;
+        line-height: 1.1;
+        margin: 0;
+      }
+
+      .block-intro {
+        max-width: 58ch;
+        margin-top: 12px;
+        color: var(--muted);
+        font-size: 14.5px;
+      }
+
+      /* ---------- screenshots ---------- */
+
+      .shots {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 22px;
+        margin-top: 34px;
+      }
+
+      @media (max-width: 720px) {
+        .shots { grid-template-columns: 1fr; }
+      }
+
+      figure {
+        margin: 0;
+      }
+
+      .arch {
+        position: relative;
+        border-radius: 190px 190px 10px 10px;
+        overflow: hidden;
+        border: 1px solid rgba(201, 164, 92, 0.3);
+        background: var(--ink-2);
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45), inset 0 0 0 6px rgba(11, 15, 20, 0.9);
+        aspect-ratio: 16 / 11;
+      }
+
+      .arch img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: top center;
+        display: block;
+        filter: saturate(0.96);
+      }
+
+      figcaption {
+        margin-top: 12px;
+        font-size: 12px;
+        color: var(--faint);
+        text-align: center;
+        letter-spacing: 0.03em;
+      }
+
+      /* ---------- principles ---------- */
+
+      .principles {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 18px;
+        margin-top: 32px;
+      }
+
+      .card {
+        border: 1px solid var(--line-soft);
+        border-radius: 10px;
+        padding: 22px;
+        background: linear-gradient(180deg, rgba(18, 26, 35, 0.9), rgba(14, 20, 28, 0.9));
+        position: relative;
+        overflow: hidden;
+      }
+
+      .card::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(120px 60px at 100% 0%, rgba(47, 143, 134, 0.12), transparent 70%);
+        pointer-events: none;
+      }
+
+      .card h3 {
+        font-family: var(--serif);
+        font-size: 20px;
+        font-weight: 500;
+        margin: 0 0 6px;
+        color: var(--paper);
+      }
+
+      .card p {
+        margin: 0;
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      .card .mark {
+        font-family: var(--arabic);
+        color: rgba(201, 164, 92, 0.55);
+        font-size: 18px;
+        margin-bottom: 8px;
+        display: block;
+      }
+
+      /* ---------- privacy ---------- */
+
+      .privacy {
+        display: grid;
+        grid-template-columns: 1.05fr 0.95fr;
+        gap: 36px;
+        align-items: start;
+      }
+
+      @media (max-width: 760px) {
+        .privacy { grid-template-columns: 1fr; }
+      }
+
+      pre {
+        margin: 18px 0 0;
+        padding: 18px 20px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: #0a0e13;
+        color: #cfe3e0;
+        font-size: 12.5px;
+        line-height: 1.6;
+        overflow-x: auto;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+
+      pre .k { color: var(--gold-bright); }
+
+      .privacy ul {
+        margin: 16px 0 0;
+        padding-inline-start: 18px;
+        color: var(--muted);
+        font-size: 13.5px;
+      }
+      .privacy li { margin-bottom: 7px; }
+
+      /* ---------- download table ---------- */
+
+      .downloads {
+        margin-top: 30px;
+        border-top: 1px solid var(--line-soft);
+      }
+
+      .dl-row {
+        display: grid;
+        grid-template-columns: 1.3fr 2fr auto;
+        gap: 18px;
+        align-items: center;
+        padding: 18px 0;
+        border-bottom: 1px solid var(--line-soft);
+      }
+
+      .dl-row .name {
+        font-size: 14px;
+        color: var(--paper);
+      }
+      .dl-row .name small {
+        display: block;
+        color: var(--faint);
+        font-size: 11.5px;
+        letter-spacing: 0.04em;
+        margin-top: 2px;
+      }
+      .dl-row .note {
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+
+      @media (max-width: 680px) {
+        .dl-row { grid-template-columns: 1fr; gap: 8px; }
+      }
+
+      /* ---------- footer ---------- */
+
+      footer {
+        border-top: 1px solid var(--line-soft);
+        margin-top: 40px;
+        padding: 30px 0 40px;
+        color: var(--faint);
+        font-size: 12px;
+      }
+
+      .footer-inner {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px 28px;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .footer-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 18px;
+      }
+
+      /* ---------- language switching ---------- */
+
+      html[data-lang='tr'] .en,
+      html[data-lang='en'] .tr {
+        display: none;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        .btn:hover { transform: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page-frame">
+      <div class="frame-inner">
+        <svg class="corner tl" viewBox="0 0 74 74" aria-hidden="true" fill="none" stroke="currentColor">
+          <path d="M74 4H18a14 14 0 0 0-14 14v56" />
+          <path d="M74 12H22a10 10 0 0 0-10 10v52" opacity=".55" />
+          <path d="M14 24l7 7-7 7-7-7z" opacity=".8" />
+        </svg>
+        <svg class="corner tr" viewBox="0 0 74 74" aria-hidden="true" fill="none" stroke="currentColor">
+          <path d="M74 4H18a14 14 0 0 0-14 14v56" />
+          <path d="M74 12H22a10 10 0 0 0-10 10v52" opacity=".55" />
+          <path d="M14 24l7 7-7 7-7-7z" opacity=".8" />
+        </svg>
+        <svg class="corner bl" viewBox="0 0 74 74" aria-hidden="true" fill="none" stroke="currentColor">
+          <path d="M74 4H18a14 14 0 0 0-14 14v56" />
+          <path d="M74 12H22a10 10 0 0 0-10 10v52" opacity=".55" />
+          <path d="M14 24l7 7-7 7-7-7z" opacity=".8" />
+        </svg>
+        <svg class="corner br" viewBox="0 0 74 74" aria-hidden="true" fill="none" stroke="currentColor">
+          <path d="M74 4H18a14 14 0 0 0-14 14v56" />
+          <path d="M74 12H22a10 10 0 0 0-10 10v52" opacity=".55" />
+          <path d="M14 24l7 7-7 7-7-7z" opacity=".8" />
+        </svg>
+
+        <header>
+          <div class="brand">
+            <img src="./icon-512.png" alt="" width="34" height="34" />
+            <span class="brand-name">murakebe</span>
+            <span class="brand-ar" lang="ar" dir="rtl">مراقبة</span>
+          </div>
+          <div class="header-tools">
+            <a class="ghost" href="https://github.com/subhan-mammadli/murakebe">GitHub</a>
+            <fieldset class="lang" aria-label="Language">
+              <button type="button" data-set-lang="tr" aria-pressed="true">TR</button>
+              <button type="button" data-set-lang="en" aria-pressed="false">EN</button>
+            </fieldset>
+          </div>
+        </header>
+
+        <div class="rule" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 1l2.6 6.2L21 4.6l-2.8 6.1L24 12l-5.8 1.3L21 19.4l-6.4-2.6L12 23l-2.6-6.2L3 19.4l2.8-6.1L0 12l5.8-1.3L3 4.6l6.4 2.6z" opacity=".8" />
+          </svg>
+        </div>
+
+        <main>
+          <div class="wrap">
+            <div class="hero">
+              <p class="eyebrow">
+                <span class="tr">Yerel önce · Sade seçenek · Açık kaynak</span>
+                <span class="en">Local first · Clean by choice · Open source</span>
+              </p>
+              <h1>
+                <span class="tr">Bakmak ile <em>görmek</em> arasında.</span>
+                <span class="en">Between looking and <em>seeing</em>.</span>
+              </h1>
+              <p class="lead">
+                <span class="tr">
+                  murakebe sakin bir video arama uygulaması. Ara, izle, çık. Akış yok, öneri yok,
+                  yorum yok, otomatik oynatma yok. Aradığın video dışında hiçbir şey bu cihazdan
+                  çıkmaz.
+                </span>
+                <span class="en">
+                  murakebe is a quiet video search app. Search, watch, leave. No feed, no
+                  recommendations, no comments, no autoplay. Nothing leaves this device except the
+                  video you asked for.
+                </span>
+              </p>
+
+              <div class="actions">
+                <a class="btn btn-primary" href="https://github.com/subhan-mammadli/murakebe/releases/latest/download/murakebe.apk">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M17.6 9.5l1.6-2.8a.4.4 0 0 0-.7-.4l-1.6 2.8a10 10 0 0 0-9.8 0L5.5 6.3a.4.4 0 0 0-.7.4l1.6 2.8A9.4 9.4 0 0 0 2 17h20a9.4 9.4 0 0 0-4.4-7.5zM7.5 14.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm9 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z" />
+                  </svg>
+                  <span class="tr">Android APK · indir</span>
+                  <span class="en">Android APK · download</span>
+                </a>
+                <a class="btn btn-secondary" href="https://github.com/subhan-mammadli/murakebe/releases/latest/download/Murakebe.AppImage">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M12 2a3 3 0 0 0-3 3v6.2a3 3 0 1 0 2 0V5a1 1 0 1 1 2 0v6.2a3 3 0 1 0 2 0V5a3 3 0 0 0-3-3zM4 13a8 8 0 0 0 7 7.9V23a1 1 0 1 0 2 0v-2.1A8 8 0 0 0 20 13a1 1 0 1 0-2 0 6 6 0 0 1-12 0 1 1 0 1 0-2 0z" />
+                  </svg>
+                  <span class="tr">Linux · AppImage</span>
+                  <span class="en">Linux · AppImage</span>
+                </a>
+                <a class="btn btn-muted" href="https://github.com/subhan-mammadli/murakebe">
+                  <span class="tr">Kaynak kodu</span>
+                  <span class="en">Source code</span>
+                </a>
+              </div>
+
+              <p class="meta-line">
+                <span class="tr">v0.1.1 · Android 8+ · Linux x86_64 · GPL-3.0 · ücretsiz</span>
+                <span class="en">v0.1.1 · Android 8+ · Linux x86_64 · GPL-3.0 · free</span>
+              </p>
+
+              <div class="values">
+                <div class="value">
+                  <strong>0</strong>
+                  <span class="tr">takip, çerez, hesap</span>
+                  <span class="en">trackers, cookies, accounts</span>
+                </div>
+                <div class="value">
+                  <strong>1</strong>
+                  <span class="tr">dosya, kurulum yok</span>
+                  <span class="en">file, no installation</span>
+                </div>
+                <div class="value">
+                  <strong>∞</strong>
+                  <span class="tr">izleme, sınırsız</span>
+                  <span class="en">watching, unlimited</span>
+                </div>
+                <div class="value">
+                  <strong>TR · EN</strong>
+                  <span class="tr">arayüz dili</span>
+                  <span class="en">interface language</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="rule" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 1l2.6 6.2L21 4.6l-2.8 6.1L24 12l-5.8 1.3L21 19.4l-6.4-2.6L12 23l-2.6-6.2L3 19.4l2.8-6.1L0 12l5.8-1.3L3 4.6l6.4 2.6z" opacity=".6" />
+              </svg>
+            </div>
+
+            <section class="block" id="screens">
+              <h2>
+                <span class="tr">Dört ekran, fazlası yok</span>
+                <span class="en">Four screens, nothing more</span>
+              </h2>
+              <p class="block-intro">
+                <span class="tr">
+                  Arama, izleme seçimi, kanal sayfası ve ayarlar. Hepsi bu — ekranın geri kalanı
+                  boş kalır, çünkü doldurulmasına gerek yok.
+                </span>
+                <span class="en">
+                  Search, the watch choice, a channel page and settings. That is all — the rest of
+                  the screen stays empty because it does not need filling.
+                </span>
+              </p>
+
+              <div class="shots">
+                <figure>
+                  <div class="arch"><img src="./screenshots/search.png" alt="Search results" loading="lazy" /></div>
+                  <figcaption><span class="tr">Arama</span><span class="en">Search</span></figcaption>
+                </figure>
+                <figure>
+                  <div class="arch"><img src="./screenshots/watch.png" alt="Clean or ad-supported" loading="lazy" /></div>
+                  <figcaption><span class="tr">Her videoda sade / reklamlı seçimi</span><span class="en">Clean or ad-supported, every time</span></figcaption>
+                </figure>
+                <figure>
+                  <div class="arch"><img src="./screenshots/channel.png" alt="Channel" loading="lazy" /></div>
+                  <figcaption><span class="tr">Kanal: videolar, Shorts, gönderiler</span><span class="en">Channel: videos, Shorts, posts</span></figcaption>
+                </figure>
+                <figure>
+                  <div class="arch"><img src="./screenshots/settings.png" alt="Settings" loading="lazy" /></div>
+                  <figcaption><span class="tr">Ayarlar</span><span class="en">Settings</span></figcaption>
+                </figure>
+              </div>
+            </section>
+
+            <section class="block" id="principles">
+              <h2>
+                <span class="tr">Niyet: dikkatini korumak</span>
+                <span class="en">The intent: protect your attention</span>
+              </h2>
+              <p class="block-intro">
+                <span class="tr">
+                  Bir video izlemek için onlarca karar vermek zorunda kalmamalısın. murakebe
+                  aradığını bulur, oynatır ve geri çekilir.
+                </span>
+                <span class="en">
+                  Watching one video should not require a dozen decisions. murakebe finds what you
+                  asked for, plays it, and steps back.
+                </span>
+              </p>
+
+              <div class="principles">
+                <div class="card">
+                  <span class="mark" lang="ar" dir="rtl">لا تدفّق</span>
+                  <h3><span class="tr">Akış yok</span><span class="en">No feed</span></h3>
+                  <p>
+                    <span class="tr">Uygulama açıldığında seni bekleyen bir liste yok. Sadece arama kutusu var.</span>
+                    <span class="en">Nothing is waiting for you when the app opens. Just a search box.</span>
+                  </p>
+                </div>
+                <div class="card">
+                  <span class="mark" lang="ar" dir="rtl">لا اقتراح</span>
+                  <h3><span class="tr">Öneri yok</span><span class="en">No recommendations</span></h3>
+                  <p>
+                    <span class="tr">“Bunu da izle” yok. Ne izleyeceğine sen karar verirsin.</span>
+                    <span class="en">No “you may also like”. What you watch next is your decision.</span>
+                  </p>
+                </div>
+                <div class="card">
+                  <span class="mark" lang="ar" dir="rtl">لا تعليقات</span>
+                  <h3><span class="tr">Yorum yok</span><span class="en">No comments</span></h3>
+                  <p>
+                    <span class="tr">Video ve sen. Aradaki gürültü çıkarıldı.</span>
+                    <span class="en">The video and you. The noise in between is gone.</span>
+                  </p>
+                </div>
+                <div class="card">
+                  <span class="mark" lang="ar" dir="rtl">بلا تشغيل تلقائي</span>
+                  <h3><span class="tr">Otomatik oynatma yok</span><span class="en">No autoplay</span></h3>
+                  <p>
+                    <span class="tr">Video biter, uygulama susar. Devam etmek istersen bir tık uzakta.</span>
+                    <span class="en">The video ends and the app goes quiet. One tap if you want more.</span>
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            <div class="rule" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 1l2.6 6.2L21 4.6l-2.8 6.1L24 12l-5.8 1.3L21 19.4l-6.4-2.6L12 23l-2.6-6.2L3 19.4l2.8-6.1L0 12l5.8-1.3L3 4.6l6.4 2.6z" opacity=".6" />
+              </svg>
+            </div>
+
+            <section class="block" id="privacy">
+              <div class="privacy">
+                <div>
+                  <h2>
+                    <span class="tr">IP adresini toplamıyoruz</span>
+                    <span class="en">We do not collect your IP address</span>
+                  </h2>
+                  <p class="block-intro">
+                    <span class="tr">
+                      Kaç kişinin kullandığını bilmek istiyoruz, kimin kullandığını değil. Günde
+                      bir kez giden istek şunun tamamıdır:
+                    </span>
+                    <span class="en">
+                      We want to know how many people use murakebe, not who they are. The request
+                      that leaves once a day is exactly this:
+                    </span>
+                  </p>
+                  <ul>
+                    <li>
+                      <span class="tr">Ülke, bağlantıdan <strong>sunucunun kenarında</strong> çıkarılır; IP adresi hiçbir yere yazılmaz.</span>
+                      <span class="en">The country is derived <strong>at the edge</strong>; the IP address is written nowhere.</span>
+                    </li>
+                    <li>
+                      <span class="tr">Arama, izlenen video, kanal ve izleme geçmişi asla gönderilmez.</span>
+                      <span class="en">Searches, watched videos, channels and history are never sent.</span>
+                    </li>
+                    <li>
+                      <span class="tr">Kurulum kimliği sunucuda gizli anahtarla özetlenir; ham kimlik saklanmaz.</span>
+                      <span class="en">The install id is hashed with a secret key; the raw id is not stored.</span>
+                    </li>
+                    <li>
+                      <span class="tr">Ayarlar → Gizlilik'ten tek tıkla kapatılır.</span>
+                      <span class="en">Switch it off in Settings → Privacy with one tap.</span>
+                    </li>
+                  </ul>
+                </div>
+                <div>
+                  <pre><span class="k">POST</span> /v1/ping
+{
+  <span class="k">"install"</span>: "4f0f0b0e-6c3a-4f4a-9a63-2b1f0f5f9b3e",
+  <span class="k">"platform"</span>: "linux",
+  <span class="k">"version"</span>: "0.1.1",
+  <span class="k">"locale"</span>: "tr"
+}
+
+<span class="k">-- server adds --</span>
+{ <span class="k">"country"</span>: "TR" }   <span style="color:#6d7885">// from the edge, no IP kept</span></pre>
+                  <p class="meta-line">
+                    <span class="tr">Ayrıntılar: <a href="./privacy.html">Gizlilik</a> · kaynak: apps/telemetry</span>
+                    <span class="en">Details: <a href="./privacy.html">Privacy</a> · source: apps/telemetry</span>
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            <section class="block" id="download">
+              <h2><span class="tr">İndir</span><span class="en">Download</span></h2>
+              <p class="block-intro">
+                <span class="tr">
+                  Her sürüm GitHub Releases'e eklenir. Aşağıdaki bağlantılar her zaman en son
+                  sürümü verir.
+                </span>
+                <span class="en">
+                  Every release is attached to GitHub Releases. The links below always point at the
+                  newest version.
+                </span>
+              </p>
+
+              <div class="downloads">
+                <div class="dl-row">
+                  <div class="name">
+                    Android APK
+                    <small>Android 8.0+ · arm64 · ~51 MB</small>
+                  </div>
+                  <div class="note">
+                    <span class="tr">Telefonun tarayıcısından indir, kuruluma izin ver. Play Store gerekmez.</span>
+                    <span class="en">Download from your phone's browser and allow installation. No Play Store needed.</span>
+                  </div>
+                  <a class="btn btn-secondary" href="https://github.com/subhan-mammadli/murakebe/releases/latest/download/murakebe.apk">
+                    <span class="tr">APK indir</span><span class="en">Get the APK</span>
+                  </a>
+                </div>
+                <div class="dl-row">
+                  <div class="name">
+                    Linux · AppImage
+                    <small>x86_64 · ~190 MB · yt-dlp ve ffmpeg dahil</small>
+                  </div>
+                  <div class="note">
+                    <span class="tr">İndir, çalıştırılabilir yap, çift tıkla. Kurulum yok, kütüphane kurmak yok.</span>
+                    <span class="en">Download, make executable, double-click. No installation, no extra libraries.</span>
+                  </div>
+                  <a class="btn btn-secondary" href="https://github.com/subhan-mammadli/murakebe/releases/latest/download/Murakebe.AppImage">
+                    <span class="tr">AppImage indir</span><span class="en">Get the AppImage</span>
+                  </a>
+                </div>
+                <div class="dl-row">
+                  <div class="name">
+                    Windows
+                    <small><span class="tr">hazırlanıyor</span><span class="en">in progress</span></small>
+                  </div>
+                  <div class="note">
+                    <span class="tr">Tek dosya taşınabilir sürüm. Duyurmak için GitHub'ı izle.</span>
+                    <span class="en">A single portable file. Watch the repository for the announcement.</span>
+                  </div>
+                  <a class="btn btn-muted" href="https://github.com/subhan-mammadli/murakebe">
+                    <span class="tr">GitHub</span><span class="en">GitHub</span>
+                  </a>
+                </div>
+                <div class="dl-row">
+                  <div class="name">
+                    macOS
+                    <small><span class="tr">imzalanmamış, henüz yok</span><span class="en">unsigned, not yet</span></small>
+                  </div>
+                  <div class="note">
+                    <span class="tr">Apple geliştirici hesabı gerektiği için sonraya bırakıldı.</span>
+                    <span class="en">Deferred because it needs an Apple developer account.</span>
+                  </div>
+                  <a class="btn btn-muted" href="https://github.com/subhan-mammadli/murakebe/blob/main/apps/desktop/README.md">
+                    <span class="tr">Kaynaktan derle</span><span class="en">Build from source</span>
+                  </a>
+                </div>
+              </div>
+            </section>
+
+            <section class="block" id="why">
+              <h2>
+                <span class="tr">Sade izleme bir tercihtir</span>
+                <span class="en">Clean playback is a choice</span>
+              </h2>
+              <p class="block-intro">
+                <span class="tr">
+                  Her video açılışında <strong>sade</strong> ya da <strong>reklamlı</strong>
+                  izlemeyi sen seçersin ve bu yanıt hatırlanmaz. Sade izleme reklamsız çalışır ama
+                  içerik üreticisinin hakkına girme riski taşır. Reklamlı izleme YouTube'un kendi
+                  oynatıcısını kullanır ve gelirin üreticiye ulaşmasına izin verir. İkisinin de
+                  sınırlarını uygulamanın “Neden?” sayfası sade bir dille anlatır; hiçbir dinî hüküm
+                  yayımlamaz.
+                </span>
+                <span class="en">
+                  On every video you choose <strong>clean</strong> or <strong>ad-supported</strong>,
+                  and that answer is never remembered. Clean playback carries no ads but may cut
+                  into the creator's earnings. Ad-supported playback uses YouTube's own player and
+                  lets revenue reach the creator. The app's “Why?” page explains both plainly and
+                  publishes no religious ruling.
+                </span>
+              </p>
+            </section>
+          </div>
+        </main>
+
+        <footer>
+          <div class="wrap footer-inner">
+            <div>
+              <span class="tr">GPL-3.0 · kaynak açık · dua ile</span>
+              <span class="en">GPL-3.0 · open source · with care</span>
+            </div>
+            <div class="footer-links">
+              <a href="https://github.com/subhan-mammadli/murakebe">GitHub</a>
+              <a href="https://github.com/subhan-mammadli/murakebe/releases">Releases</a>
+              <a href="https://github.com/subhan-mammadli/murakebe/blob/main/PRIVACY.md"><span class="tr">Gizlilik</span><span class="en">Privacy</span></a>
+              <a href="https://github.com/subhan-mammadli/murakebe/blob/main/LICENSE">License</a>
+            </div>
+          </div>
+        </footer>
+      </div>
+    </div>
+
+    <script>
+      (() => {
+        const root = document.documentElement;
+        const buttons = [...document.querySelectorAll('[data-set-lang]')];
+        const apply = (lang) => {
+          root.dataset.lang = lang;
+          root.lang = lang;
+          for (const button of buttons) {
+            button.setAttribute('aria-pressed', String(button.dataset.setLang === lang));
+          }
+          try {
+            localStorage.setItem('murakebe-site-lang', lang);
+          } catch {
+            /* private mode */
+          }
+        };
+        let initial = 'tr';
+        try {
+          const stored = localStorage.getItem('murakebe-site-lang');
+          if (stored === 'tr' || stored === 'en') initial = stored;
+          else if (!/^tr/i.test(navigator.language)) initial = 'en';
+        } catch {
+          /* keep Turkish */
+        }
+        apply(initial);
+        for (const button of buttons) {
+          button.addEventListener('click', () => apply(button.dataset.setLang));
+        }
+      })();
+    </script>
+  </body>
+</html>
