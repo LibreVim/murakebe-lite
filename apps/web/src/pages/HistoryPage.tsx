@@ -112,7 +112,7 @@ export function HistoryPage() {
   const navigate = useNavigate();
   const entries = useHistory();
 
-  useDocumentTitle(`${t('history.title')} — mihrab`);
+  useDocumentTitle(`${t('history.title')} — murakebe`);
 
   const groups = BUCKET_ORDER.map((bucket) => ({
     bucket,

@@ -26,7 +26,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build web app
-        run: pnpm --filter @mihrab/web build
+        run: pnpm --filter @murakebe/web build
 
       - uses: actions/setup-java@v5
         with:
@@ -41,8 +41,8 @@ jobs:
           sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
 
       - name: Decode release keystore
-        if: ${{ secrets.MIHRAB_KEYSTORE_BASE64 != '' }}
-        run: echo "${{ secrets.MIHRAB_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/mihrab.jks"
+        if: ${{ secrets.MURAKABE_KEYSTORE_BASE64 != '' }}
+        run: echo "${{ secrets.MURAKABE_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/murakebe.jks"
 
       - name: Sync Capacitor
         working-directory: apps/android
@@ -51,10 +51,10 @@ jobs:
       - name: Build APK
         working-directory: apps/android/android
         env:
-          MIHRAB_KEYSTORE: ${{ secrets.MIHRAB_KEYSTORE_BASE64 != '' && format('{0}/mihrab.jks', runner.temp) || '' }}
-          MIHRAB_KEYSTORE_PASSWORD: ${{ secrets.MIHRAB_KEYSTORE_PASSWORD }}
-          MIHRAB_KEY_ALIAS: ${{ secrets.MIHRAB_KEY_ALIAS }}
-          MIHRAB_KEY_PASSWORD: ${{ secrets.MIHRAB_KEY_PASSWORD }}
+          MURAKABE_KEYSTORE: ${{ secrets.MURAKABE_KEYSTORE_BASE64 != '' && format('{0}/murakebe.jks', runner.temp) || '' }}
+          MURAKABE_KEYSTORE_PASSWORD: ${{ secrets.MURAKABE_KEYSTORE_PASSWORD }}
+          MURAKABE_KEY_ALIAS: ${{ secrets.MURAKABE_KEY_ALIAS }}
+          MURAKABE_KEY_PASSWORD: ${{ secrets.MURAKABE_KEY_PASSWORD }}
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           ./gradlew assembleRelease
@@ -63,11 +63,11 @@ jobs:
         run: |
           mkdir -p artifacts
           cp apps/android/android/app/build/outputs/apk/release/app-release.apk \
-            "artifacts/mihrab-${GITHUB_REF_NAME:-local}.apk"
+            "artifacts/murakebe-${GITHUB_REF_NAME:-local}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: mihrab-apk
+          name: murakebe-apk
           path: artifacts/*.apk
 
       - name: Publish release

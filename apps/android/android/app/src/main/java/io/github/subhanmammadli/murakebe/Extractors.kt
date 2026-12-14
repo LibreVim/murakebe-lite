@@ -1,4 +1,4 @@
-package app.mihrab
+package io.github.subhanmammadli.murakebe
 
 import okhttp3.Request
 import org.json.JSONArray

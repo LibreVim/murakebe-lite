@@ -11,8 +11,8 @@ import type {
   SearchResult,
   Video,
   VideoPage,
-} from '@mihrab/shared';
-import { formatDuration } from '@mihrab/shared';
+} from '@murakebe/shared';
+import { formatDuration } from '@murakebe/shared';
 import { Innertube } from 'youtubei.js';
 import {
   type ContinuationFeed,

@@ -1,4 +1,4 @@
-import type { StreamQuality } from '@mihrab/shared';
+import type { StreamQuality } from '@murakebe/shared';
 import { Check, ChevronDown, Download, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';

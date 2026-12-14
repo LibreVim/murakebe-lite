@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { MihrabMark } from '@/components/MihrabMark';
+import { MurakebeMark } from '@/components/MurakebeMark';
 import { cn } from '@/lib/utils';
 
 interface NoticeProps {
@@ -19,7 +19,7 @@ export function Notice({ eyebrow, title, message, action, className }: NoticePro
         className,
       )}
     >
-      <MihrabMark size={76} className="mb-8 opacity-90" />
+      <MurakebeMark size={76} className="mb-8 opacity-90" />
       {eyebrow ? <p className="eyebrow mb-3">{eyebrow}</p> : null}
       <h2 className="max-w-sm font-serif text-[26px] font-medium leading-tight text-fg sm:text-[30px]">
         {title}

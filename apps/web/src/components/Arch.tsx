@@ -6,7 +6,7 @@ interface ArchProps {
 }
 
 /**
- * A single-line pointed arch, drawn after the mihrab niche.
+ * A single-line pointed arch, drawn after the murakebe niche.
  * Intentionally spare: one hairline, no inner ornament.
  */
 export function Arch({ className, strokeWidth = 1.25 }: ArchProps) {

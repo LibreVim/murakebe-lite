@@ -1,4 +1,4 @@
-import type { ExternalInfo } from '@mihrab/shared';
+import type { ExternalInfo } from '@murakebe/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -56,7 +56,7 @@ export function ExternalPage() {
       ? t('external.instagram')
       : t('external.tiktok');
 
-  useDocumentTitle(info ? `${info.title} — mihrab` : `${platform} — mihrab`);
+  useDocumentTitle(info ? `${info.title} — murakebe` : `${platform} — murakebe`);
 
   const runSearch = (query: string) => {
     navigate(searchTarget(query));

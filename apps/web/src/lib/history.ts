@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
+import { readStored } from '@/lib/storage';
+
 /**
  * Watch history lives only in this browser/app storage. It exists to answer two
  * questions: "what was I watching?" and "where was I?" — nothing is uploaded.
@@ -30,7 +32,7 @@ export interface WatchInput {
   url?: string;
 }
 
-const STORAGE_KEY = 'mihrab-history';
+const STORAGE_KEY = 'murakebe-history';
 const LIMIT = 300;
 const RESUME_MIN_SECONDS = 10;
 const RESUME_END_MARGIN = 15;
@@ -58,7 +60,7 @@ function isEntry(value: unknown): value is HistoryEntry {
 function read(): HistoryEntry[] {
   if (typeof localStorage === 'undefined') return EMPTY;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = readStored(STORAGE_KEY);
     if (!raw) return EMPTY;
     const parsed: unknown = JSON.parse(raw);
     const entries = Array.isArray(parsed)

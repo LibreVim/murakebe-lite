@@ -1,4 +1,4 @@
-package app.mihrab
+package io.github.subhanmammadli.murakebe
 
 import android.util.Log
 import fi.iki.elonen.NanoHTTPD
@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap
  * A tiny loopback HTTP server exposing the same `/api` contract as the desktop server.
  * The Capacitor web UI talks to it over 127.0.0.1 so playback and extraction stay on device.
  */
-class MihrabServer : NanoHTTPD("127.0.0.1", 0) {
+class MurakebeServer : NanoHTTPD("127.0.0.1", 0) {
 
     private data class ExternalMedia(val post: ExternalPost, val expires: Long)
 
@@ -547,7 +547,7 @@ class MihrabServer : NanoHTTPD("127.0.0.1", 0) {
     }
 
     companion object {
-        private const val TAG = "MihrabServer"
+        private const val TAG = "MurakebeServer"
         private const val VERSION = "0.1.0"
         private const val JSON_MIME = "application/json; charset=utf-8"
         private const val DASH_MIME = "application/dash+xml; charset=utf-8"

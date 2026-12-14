@@ -1,6 +1,6 @@
 {
-  "name": "mihrab",
-  "short_name": "mihrab",
+  "name": "murakebe",
+  "short_name": "murakebe",
   "description": "A quiet, local-first video search app. No feed. No noise.",
   "start_url": "/",
   "scope": "/",

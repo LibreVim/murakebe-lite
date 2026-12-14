@@ -1,4 +1,4 @@
-import type { ChannelPage as ChannelPageData, SearchResult } from '@mihrab/shared';
+import type { ChannelPage as ChannelPageData, SearchResult } from '@murakebe/shared';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -63,7 +63,7 @@ export function ChannelPage() {
         }
       : video,
   );
-  useDocumentTitle(channel ? `${channel.name} — mihrab` : 'mihrab');
+  useDocumentTitle(channel ? `${channel.name} — murakebe` : 'murakebe');
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset scroll on a new channel
   useEffect(() => {

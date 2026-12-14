@@ -222,7 +222,7 @@ importers:
       '@fastify/static':
         specifier: ^11.0.0
         version: 11.0.0
-      '@mihrab/shared':
+      '@murakebe/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       fastify:
@@ -268,7 +268,7 @@ importers:
       '@fontsource/noto-naskh-arabic':
         specifier: ^5.3.1
         version: 5.3.1
-      '@mihrab/shared':
+      '@murakebe/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@tanstack/react-query':

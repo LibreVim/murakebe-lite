@@ -1,4 +1,4 @@
-import type { StreamInfo, Video } from '@mihrab/shared';
+import type { StreamInfo, Video } from '@murakebe/shared';
 import type { MediaPlayerClass } from 'dashjs';
 import {
   Captions,
@@ -23,7 +23,7 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { MihrabMark } from '@/components/MihrabMark';
+import { MurakebeMark } from '@/components/MurakebeMark';
 import { StarLoader } from '@/components/StarLoader';
 import { resumePosition, saveProgress } from '@/lib/history';
 import { apiUrl } from '@/lib/native';
@@ -647,7 +647,7 @@ export function Player({ video, stream }: PlayerProps) {
           aria-label={playLabel}
           className="group/play absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-full transition-transform duration-200 hover:scale-105 focus-visible:scale-105"
         >
-          <MihrabMark
+          <MurakebeMark
             size={78}
             className="drop-shadow-[0_12px_44px_rgb(0_0_0/0.65)] transition-[filter] duration-300 group-hover/play:drop-shadow-[0_0_36px_rgb(201_164_92/0.35)] sm:h-[86px] sm:w-[86px]"
           />
@@ -681,7 +681,7 @@ export function Player({ video, stream }: PlayerProps) {
 
       {error ? (
         <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-black/85 px-6 text-center">
-          <MihrabMark size={40} variant="compact" />
+          <MurakebeMark size={40} variant="compact" />
           <p className="font-serif text-[24px] leading-tight text-[#f2ead9]">
             {t('player.errorTitle')}
           </p>

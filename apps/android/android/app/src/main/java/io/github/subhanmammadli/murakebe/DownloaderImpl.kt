@@ -1,4 +1,4 @@
-package app.mihrab
+package io.github.subhanmammadli.murakebe
 
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody

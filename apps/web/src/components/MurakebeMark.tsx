@@ -20,20 +20,20 @@ const PLAY = 'M42 37 L58 48 L42 59 Z';
 
 export const MARK_PATHS = { FRAME, INNER, COMPACT, PLAY };
 
-interface MihrabMarkProps extends Omit<SVGProps<SVGSVGElement>, 'width' | 'height' | 'title'> {
+interface MurakebeMarkProps extends Omit<SVGProps<SVGSVGElement>, 'width' | 'height' | 'title'> {
   size?: number;
   variant?: 'full' | 'compact';
   /** Decorative by default. Pass a title only when the mark carries meaning. */
   title?: string;
 }
 
-export function MihrabMark({
+export function MurakebeMark({
   size = 32,
   variant = 'full',
   title,
   className,
   ...props
-}: MihrabMarkProps) {
+}: MurakebeMarkProps) {
   return (
     <svg
       viewBox="0 0 96 96"
@@ -45,7 +45,7 @@ export function MihrabMark({
       shapeRendering="geometricPrecision"
       {...props}
     >
-      <title>{title ?? 'mihrab'}</title>
+      <title>{title ?? 'murakebe'}</title>
 
       {variant === 'full' ? (
         <>

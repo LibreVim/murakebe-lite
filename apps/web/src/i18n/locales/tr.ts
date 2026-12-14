@@ -2,17 +2,17 @@ import type { Translation } from '@/i18n/locales/en';
 
 export const tr = {
   app: {
-    title: 'mihrab — dikkatin için bir mihrap',
+    title: 'murakebe — bakmak ile görmek arasında',
     description:
-      'mihrab — sakin, yerel öncelikli bir video arama uygulaması. Akış yok. Gürültü yok.',
-    tagline: 'Dikkatin için bir mihrap.',
+      'murakebe — sakin, yerel öncelikli bir video arama uygulaması. Akış yok. Gürültü yok.',
+    tagline: 'Bakmak ile görmek arasında.',
   },
   common: {
     back: 'Geri dön',
-    home: 'mihrab ana sayfa',
+    home: 'murakebe ana sayfa',
     tryAgain: 'Tekrar dene',
     startOver: 'Baştan başla',
-    backToNiche: 'Mihraba dön',
+    backToNiche: 'Başa dön',
     loading: 'Yükleniyor',
     settings: 'Ayarlar',
     search: 'Ara',
@@ -136,7 +136,7 @@ export const tr = {
     title: 'Nasıl izlemek istersin?',
     message: 'Hiçbir seçim hatırlanmaz. Her video yeniden sorar.',
     clean: 'Sade izle',
-    cleanHint: 'mihrab’ın kendi oynatıcısı. Reklam yok, YouTube arayüzü yok.',
+    cleanHint: 'murakebe’nin kendi oynatıcısı. Reklam yok, YouTube arayüzü yok.',
     ads: 'Reklamlı izle',
     adsHint: 'YouTube oynatıcısı. Reklam geliri içerik üreticisine ulaşabilir.',
     riskNote: 'Sade izleme, içerik üreticisinin hakkına girme riski taşıyabilir.',
@@ -146,18 +146,18 @@ export const tr = {
     eyebrow: 'Bu seçim neden var',
     title: 'Reklam, hak ve vicdan',
     intro:
-      'mihrab, sade izlemenin ne anlama geldiğini gizlemez. Bu sayfa dengeyi açık dille anlatır. Hukuki tavsiye değildir ve dinî bir hüküm de değildir.',
+      'murakebe, sade izlemenin ne anlama geldiğini gizlemez. Bu sayfa dengeyi açık dille anlatır. Hukuki tavsiye değildir ve dinî bir hüküm de değildir.',
     technicalTitle: '“Sade” tam olarak ne yapar?',
     technicalBody:
-      'Sade izleme, videonun medya akışlarını doğrudan çözer ve mihrab’ın kendi oynatıcısında oynatır. YouTube izleme sayfası yok, YouTube arayüzü yok, reklam isteği yok. Kalite ve altyazılar uygulama içinde yönetilir.',
+      'Sade izleme, videonun medya akışlarını doğrudan çözer ve murakebe’nin kendi oynatıcısında oynatır. YouTube izleme sayfası yok, YouTube arayüzü yok, reklam isteği yok. Kalite ve altyazılar uygulama içinde yönetilir.',
     legalTitle: 'Kurallar ne diyor?',
     legalBody:
-      'YouTube Kullanım Şartları, içeriğe nasıl erişilebileceğini sınırlar ve hizmetin izin verdiği durumlar dışında indirmeyi yasaklar. Kurallar, uygulama ve kişisel kullanım istisnaları ülkeye göre değişir. mihrab hangisinin sana uygulandığını söyleyemez; bu sayfa hukuki tavsiye değildir.',
+      'YouTube Kullanım Şartları, içeriğe nasıl erişilebileceğini sınırlar ve hizmetin izin verdiği durumlar dışında indirmeyi yasaklar. Kurallar, uygulama ve kişisel kullanım istisnaları ülkeye göre değişir. murakebe hangisinin sana uygulandığını söyleyemez; bu sayfa hukuki tavsiye değildir.',
     religiousTitle: 'Bir vicdan meselesi',
     religiousBody:
-      'Kimi insanlar reklamsız izlemeyi yalnızca teknik bir tercih olarak görür. Kimileri ise bunu, içerik üreticisinin emeğinden kazanma hakkı meselesi olarak görür. mihrab taraf tutmaz. Kendi başına fetva veya dinî hüküm yayımlamaz.',
+      'Kimi insanlar reklamsız izlemeyi yalnızca teknik bir tercih olarak görür. Kimileri ise bunu, içerik üreticisinin emeğinden kazanma hakkı meselesi olarak görür. murakebe taraf tutmaz. Kendi başına fetva veya dinî hüküm yayımlamaz.',
     scholarNote:
-      'Dinî bir cevap arıyorsan, güvendiğin ehil bir ilim adamına sor. İzinleriyle ve kaynak gösterilerek alıntılanan ilim adamı metinleri ileride buraya eklenebilir. mihrab böyle bir hükmü kendisi yazmaz.',
+      'Dinî bir cevap arıyorsan, güvendiğin ehil bir ilim adamına sor. İzinleriyle ve kaynak gösterilerek alıntılanan ilim adamı metinleri ileride buraya eklenebilir. murakebe böyle bir hükmü kendisi yazmaz.',
     sourcesTitle: 'Birincil kaynaklar',
     sourceTerms: 'YouTube Kullanım Şartları',
     sourceCreators: 'YouTube İçerik Üreticileri',
@@ -227,7 +227,7 @@ export const tr = {
     qualityAuto: 'Otomatik',
     toolsSection: 'Araçlar',
     toolsDescription:
-      'mihrab akışları çıkarmak için yt-dlp kullanır. Açılıştan kısa süre sonra ve günde bir kez kendini günceller.',
+      'murakebe akışları çıkarmak için yt-dlp kullanır. Açılıştan kısa süre sonra ve günde bir kez kendini günceller.',
     ytDlpVersion: 'yt-dlp',
     ytDlpMissing: 'Kurulu değil',
     ffmpeg: 'ffmpeg',
@@ -243,9 +243,9 @@ export const tr = {
     source: 'Kaynak kodu',
     localOnly: 'Hesap yok. Akış yok. İstediğin video dışında hiçbir şey bu cihazdan çıkmaz.',
     linksSection: 'Bağlantılar',
-    linkHandlerLabel: 'Bağlantıları mihrab’da aç',
+    linkHandlerLabel: 'Bağlantıları murakebe’de aç',
     linkHandlerDescription:
-      'Android, YouTube, TikTok ve Instagram bağlantılarını mihrab’a yönlendirebilir. Bu uygulama için “Varsayılan olarak aç”ı etkinleştir; başka uygulamalarda dokunduğun bağlantılar tarayıcı yerine burada açılır.',
+      'Android, YouTube, TikTok ve Instagram bağlantılarını murakebe’ye yönlendirebilir. Bu uygulama için “Varsayılan olarak aç”ı etkinleştir; başka uygulamalarda dokunduğun bağlantılar tarayıcı yerine burada açılır.',
     linkHandlerButton: 'Bağlantı ayarları',
   },
   external: {
@@ -266,7 +266,7 @@ export const tr = {
   },
   errors: {
     generic: 'Bir şeyler ters gitti.',
-    network: 'Yerel sunucuya ulaşılamadı. mihrab çalışıyor mu kontrol et.',
+    network: 'Yerel sunucuya ulaşılamadı. murakebe çalışıyor mu kontrol et.',
     bad_response: 'Sunucu beklenmeyen bir yanıt döndürdü.',
     request_failed: 'İstek başarısız oldu ({{status}}).',
     invalid_request: 'İstek geçerli değildi.',

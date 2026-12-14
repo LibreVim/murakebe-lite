@@ -2,7 +2,7 @@ import { Megaphone, Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
-import { MihrabMark } from '@/components/MihrabMark';
+import { MurakebeMark } from '@/components/MurakebeMark';
 
 interface PlaybackChoiceProps {
   thumbnail: string | null;
@@ -33,7 +33,7 @@ export function PlaybackChoice({ thumbnail, title, onClean, onAds }: PlaybackCho
       />
 
       <div className="relative flex flex-col items-center px-5 py-10 text-center sm:px-8 sm:py-14">
-        <MihrabMark size={54} className="opacity-90" />
+        <MurakebeMark size={54} className="opacity-90" />
         <p className="eyebrow mt-6">{t('playback.eyebrow')}</p>
         <h2 className="mt-2 max-w-lg font-serif text-[24px] font-medium leading-tight text-white/95 sm:text-[30px]">
           {t('playback.title')}

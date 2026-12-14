@@ -24,7 +24,7 @@ export interface NativeDownloadProgress {
   total: number;
 }
 
-interface MihrabBridge {
+interface MurakebeBridge {
   start(): Promise<{ port: number; baseUrl: string }>;
   download(options: NativeDownloadOptions): Promise<NativeDownloadResult>;
   cancelDownload(): Promise<void>;
@@ -36,7 +36,7 @@ interface MihrabBridge {
   ): Promise<PluginListenerHandle>;
 }
 
-const Mihrab = registerPlugin<MihrabBridge>('Mihrab');
+const Murakebe = registerPlugin<MurakebeBridge>('Murakebe');
 
 let apiBase = '';
 
@@ -46,27 +46,27 @@ export function isNative(): boolean {
 
 /** Hand a download to the on-device renderer (see AndroidDownloader.kt). */
 export function downloadNative(options: NativeDownloadOptions): Promise<NativeDownloadResult> {
-  return Mihrab.download(options);
+  return Murakebe.download(options);
 }
 
 export function cancelNativeDownload(): Promise<void> {
-  return Mihrab.cancelDownload();
+  return Murakebe.cancelDownload();
 }
 
-/** Open Android's "Open by default" screen for Mihrab (link handling). */
+/** Open Android's "Open by default" screen for Murakebe (link handling). */
 export function openLinkSettings(): Promise<void> {
-  return Mihrab.openLinkSettings();
+  return Murakebe.openLinkSettings();
 }
 
 /** Read and clear a link that arrived through Android's share sheet. */
 export function consumeSharedLink(): Promise<{ url: string | null }> {
-  return Mihrab.consumeSharedLink();
+  return Murakebe.consumeSharedLink();
 }
 
 export function onNativeDownloadProgress(
   listener: (progress: NativeDownloadProgress) => void,
 ): Promise<PluginListenerHandle> {
-  return Mihrab.addListener('downloadProgress', listener);
+  return Murakebe.addListener('downloadProgress', listener);
 }
 
 /** Prefix a same-origin desktop path with the on-device server when running natively. */
@@ -88,10 +88,10 @@ export async function bootstrapNative(): Promise<void> {
   document.documentElement.classList.add('capacitor-native');
 
   try {
-    const { baseUrl } = await Mihrab.start();
+    const { baseUrl } = await Murakebe.start();
     apiBase = baseUrl.replace(/\/$/, '');
   } catch (error) {
-    console.error('mihrab: the local API server could not start', error);
+    console.error('murakebe: the local API server could not start', error);
     return;
   }
 

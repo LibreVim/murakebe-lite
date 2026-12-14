@@ -1,11 +1,11 @@
-import { MARK_PATHS } from '@/components/MihrabMark';
+import { MARK_PATHS } from '@/components/MurakebeMark';
 import { cn } from '@/lib/utils';
 
 /**
  * The frame turns, the play stays still. A spinning play mark reads as a bug;
  * a rotating star around a fixed centre reads as a quiet wait.
  */
-export function MihrabSpinner({ size = 28, className }: { size?: number; className?: string }) {
+export function MurakebeSpinner({ size = 28, className }: { size?: number; className?: string }) {
   return (
     <svg
       viewBox="0 0 96 96"

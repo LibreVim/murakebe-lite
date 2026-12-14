@@ -19,7 +19,7 @@ export function WhyCleanPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
 
-  useDocumentTitle(`${t('whyClean.title')} — mihrab`);
+  useDocumentTitle(`${t('whyClean.title')} — murakebe`);
 
   const runSearch = (query: string) => {
     navigate(searchTarget(query));

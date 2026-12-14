@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { syncStatusBar } from '@/lib/native';
+import { readStored } from '@/lib/storage';
 
 export type Theme = 'dark' | 'light';
 
-const STORAGE_KEY = 'mihrab-theme';
+const STORAGE_KEY = 'murakebe-theme';
 
 function currentTheme(): Theme {
   if (typeof document === 'undefined') return 'dark';
@@ -28,7 +29,7 @@ export function useTheme() {
     const media = window.matchMedia('(prefers-color-scheme: light)');
     const onChange = (event: MediaQueryListEvent) => {
       try {
-        if (localStorage.getItem(STORAGE_KEY)) return;
+        if (readStored(STORAGE_KEY)) return;
       } catch {
         return;
       }

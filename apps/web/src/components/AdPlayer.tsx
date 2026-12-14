@@ -1,4 +1,4 @@
-import type { Video } from '@mihrab/shared';
+import type { Video } from '@murakebe/shared';
 import { RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import type { Language } from '@mihrab/shared';
+import type { Language } from '@murakebe/shared';
 import { LRUCache } from 'lru-cache';
 
 /**

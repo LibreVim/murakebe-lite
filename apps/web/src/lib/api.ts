@@ -23,7 +23,7 @@ import {
   VideoSchema,
   type YtDlpUpdate,
   YtDlpUpdateSchema,
-} from '@mihrab/shared';
+} from '@murakebe/shared';
 import type { ZodType } from 'zod';
 
 import { apiLanguage } from '@/lib/language';

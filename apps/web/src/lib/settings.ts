@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
+import { readStored } from '@/lib/storage';
+
 /**
  * Local preferences. Deliberately small: product rules (ask before every
  * video, no autoplay, no feed) are not settings.
@@ -13,7 +15,7 @@ export interface Settings {
   defaultQuality: DefaultQuality;
 }
 
-const STORAGE_KEY = 'mihrab-settings';
+const STORAGE_KEY = 'murakebe-settings';
 const DEFAULTS: Settings = { version: 1, defaultQuality: 'auto' };
 
 let cache: Settings | null = null;
@@ -27,7 +29,7 @@ function isQuality(value: unknown): value is DefaultQuality {
 function read(): Settings {
   if (typeof localStorage === 'undefined') return DEFAULTS;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = readStored(STORAGE_KEY);
     if (!raw) return DEFAULTS;
     const parsed: unknown = JSON.parse(raw);
     if (parsed == null || typeof parsed !== 'object') return DEFAULTS;

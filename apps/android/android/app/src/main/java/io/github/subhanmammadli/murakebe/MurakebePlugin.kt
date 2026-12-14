@@ -1,4 +1,4 @@
-package app.mihrab
+package io.github.subhanmammadli.murakebe
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -13,9 +13,9 @@ import com.getcapacitor.annotation.CapacitorPlugin
 import fi.iki.elonen.NanoHTTPD
 import org.json.JSONObject
 
-@CapacitorPlugin(name = "Mihrab")
-class MihrabPlugin : Plugin() {
-    private var server: MihrabServer? = null
+@CapacitorPlugin(name = "Murakebe")
+class MurakebePlugin : Plugin() {
+    private var server: MurakebeServer? = null
     private var activeDownload: AndroidDownloader? = null
 
     @PluginMethod
@@ -27,17 +27,17 @@ class MihrabPlugin : Plugin() {
         }
 
         try {
-            val created = MihrabServer()
+            val created = MurakebeServer()
             created.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
             server = created
-            Log.i("MihrabPlugin", "local API listening on 127.0.0.1:${created.listeningPort}")
+            Log.i("MurakebePlugin", "local API listening on 127.0.0.1:${created.listeningPort}")
             call.resolve(result(created))
         } catch (error: Exception) {
             call.reject("Could not start the local server", error)
         }
     }
 
-    /** Opens the system screen where the user can make Mihrab handle web links. */
+    /** Opens the system screen where the user can make Murakebe handle web links. */
     @PluginMethod
     fun openLinkSettings(call: PluginCall) {
         val packageUri = Uri.parse("package:${context.packageName}")
@@ -135,7 +135,7 @@ class MihrabPlugin : Plugin() {
         call.resolve()
     }
 
-    private fun result(server: MihrabServer): JSObject =
+    private fun result(server: MurakebeServer): JSObject =
         JSObject()
             .put("port", server.listeningPort)
             .put("baseUrl", "http://127.0.0.1:${server.listeningPort}")
@@ -149,7 +149,7 @@ class MihrabPlugin : Plugin() {
     }
 
     companion object {
-        private const val TAG = "MihrabPlugin"
+        private const val TAG = "MurakebePlugin"
 
         private var pendingShare: String? = null
 

@@ -1,8 +1,8 @@
-# mihrab
+# murakebe
 
 [English](./README.md) · **Türkçe**
 
-[![Son sürüm](https://img.shields.io/github/v/release/subhan-mammadli/mihrab?sort=semver&label=s%C3%BCr%C3%BCm)](https://github.com/subhan-mammadli/mihrab/releases/latest)
+[![Son sürüm](https://img.shields.io/github/v/release/subhan-mammadli/murakebe?sort=semver&label=s%C3%BCr%C3%BCm)](https://github.com/subhan-mammadli/murakebe/releases/latest)
 [![Lisans: GPL-3.0](https://img.shields.io/badge/lisans-GPL--3.0-blue)](./LICENSE)
 [![Android 8+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](#android)
 
@@ -14,7 +14,7 @@ yorum yok, otomatik oynatma yok.
 ## İndirme
 
 Android APK'sı her sürüme eklenir:
-[github.com/subhan-mammadli/mihrab/releases/latest](https://github.com/subhan-mammadli/mihrab/releases/latest).
+[github.com/subhan-mammadli/murakebe/releases/latest](https://github.com/subhan-mammadli/murakebe/releases/latest).
 
 Masaüstü uygulaması kaynaktan çalışır (`pnpm install && pnpm dev`, aşağıya bakın).
 
@@ -47,10 +47,10 @@ aşağıya bakın.
 
 Android uygulaması `youtube.com`, `youtu.be`, `tiktok.com` (`vm.` ve `vt.` kısa bağlantıları
 dahil) ve `instagram.com` bağlantılarını üstlenir; böylece dokunulan bir bağlantı tarayıcı
-yerine doğrudan mihrab'da açılabilir. Android bu alan adları için yüklü YouTube uygulamasını
+yerine doğrudan murakebe'de açılabilir. Android bu alan adları için yüklü YouTube uygulamasını
 veya varsayılan tarayıcıyı yine de tercih edebilir; ayarlar sayfasındaki **Bağlantı
-ayarları** düğmesi, mihrab'ın bu bağlantıları işlemesine izin verilen sistemin "Varsayılan
-olarak aç" ekranını açar. Herhangi bir uygulamadan **Paylaş → mihrab** ile bağlantı
+ayarları** düğmesi, murakebe'nin bu bağlantıları işlemesine izin verilen sistemin "Varsayılan
+olarak aç" ekranını açar. Herhangi bir uygulamadan **Paylaş → murakebe** ile bağlantı
 paylaşmak da çalışır ve yapılandırma gerektirmez.
 
 Masaüstünde web uygulaması aynı bağlantıları sorgu dizesiyle kabul eder; kısayollar ve
@@ -60,8 +60,8 @@ yapıştırılan bağlantı her iki platformda da her zaman çalışır.
 ## Oynatma seçimi
 
 Her video oynamadan önce **Sade izle / Reklamlı izle** diye sorar ve verilen yanıt asla
-hatırlanmaz. Sade oynatma mihrab'ın kendi oynatıcısını kullanır ve reklam içermez. Reklamlı
-oynatma YouTube'un kendi oynatıcısını gömer ve mihrab'ın kalite, altyazı ve indirme
+hatırlanmaz. Sade oynatma murakebe'nin kendi oynatıcısını kullanır ve reklam içermez. Reklamlı
+oynatma YouTube'un kendi oynatıcısını gömer ve murakebe'nin kalite, altyazı ve indirme
 denetimlerini gizler; gömme oynatılamazsa uygulama sade oynatmaya geçer ve bunu bildirir.
 
 Sade seçeneği, içerik üreticisinin hakkına girme riski taşıyabileceğini belirtir. "Neden?"
@@ -74,7 +74,7 @@ YouTube bazen çıkarma isteğine **"Bot olmadığınızı doğrulamak için gir
 verir. Bu bozuk bir bağlantı değildir: YouTube birçok VPN, proxy ve veri merkezi adresini
 şüpheli sayar. Üst veriler yine de herkese açık izleme sayfasından yüklenir ve oynatıcı VPN
 veya proxy'yi kapatıp yeniden denemenizi isteyen özel bir mesaj gösterir. Ev bağlantıları
-normal oynar. `yt-dlp` çerezleri paketlenmediği için mihrab hiçbir zaman YouTube hesabı
+normal oynar. `yt-dlp` çerezleri paketlenmediği için murakebe hiçbir zaman YouTube hesabı
 gerektirmez.
 
 ## İndirmeler ve araçlar
@@ -85,13 +85,13 @@ edebilir. MP3 için `ffmpeg` gerekir; onsuz MP4 yolu tek bir aşamalı akışla 
 eder. Ayarlar, güncel `yt-dlp` ve `ffmpeg` durumunu gösterir ve elle güncelleme sunar.
 
 `yt-dlp`, YouTube'daki değişiklikler çıkarmayı bozduğu için açılıştan 20 saniye sonra ve
-ardından günlük olarak kendini günceller. Bunu kapatmak için `MIHRAB_AUTO_UPDATE=off`
+ardından günlük olarak kendini günceller. Bunu kapatmak için `MURAKABE_AUTO_UPDATE=off`
 ayarlayın.
 
 ## TikTok ve Instagram
 
 Yapıştırılan tek gönderilik TikTok veya Instagram bağlantısı, akış yerine aynı sakin
-oynatıcıda açılır. Masaüstünde `yt-dlp` gönderiyi çözer ve mihrab medyayı Range desteğiyle
+oynatıcıda açılır. Masaüstünde `yt-dlp` gönderiyi çözer ve murakebe medyayı Range desteğiyle
 vekil eder; sayfa özgün bağlantıyı paylaşabilir ve her video gibi MP4 veya MP3 indirebilir.
 Android'de uygulama herkese açık gönderi sayfasını (TikTok'un sunucuda işlenmiş verisi ve
 Instagram'ın başlıklı gömme verisi) okur ve doğrudan MP4'ü aynı Range vekili üzerinden sunar;
@@ -140,7 +140,7 @@ pnpm dev
 ## Android
 
 ```sh
-pnpm --filter @mihrab/web build
+pnpm --filter @murakebe/web build
 cd apps/android
 pnpm exec cap sync android
 cd android
@@ -152,17 +152,17 @@ yazılır.
 
 İndirmeler cihazda da çalışır: NewPipeExtractor akışları verir, OkHttp indirir ve FFmpegKit
 (`libmp3lame` içeren `audio` paketi) videoyu sesle birleştirir veya MP3'e dönüştürür.
-Tamamlanan dosyalar Android 10+ üzerinde `Downloads/Mihrab` klasörüne düşer; eski sürümler
+Tamamlanan dosyalar Android 10+ üzerinde `Downloads/Murakebe` klasörüne düşer; eski sürümler
 uygulamanın harici İndirilenler klasörünü kullanır. FFmpeg kütüphaneleri paketlendiği için
 APK daha büyüktür (yaklaşık 53 MB).
 
 Sürüm derlemesi için Gradle'ı ortam değişkenleriyle bir keystore'a yönlendirin:
 
 ```sh
-export MIHRAB_KEYSTORE=/absolute/path/to/mihrab.jks
-export MIHRAB_KEYSTORE_PASSWORD=...
-export MIHRAB_KEY_ALIAS=...
-export MIHRAB_KEY_PASSWORD=...
+export MURAKABE_KEYSTORE=/absolute/path/to/murakebe.jks
+export MURAKABE_KEYSTORE_PASSWORD=...
+export MURAKABE_KEY_ALIAS=...
+export MURAKABE_KEY_PASSWORD=...
 cd apps/android/android && ./gradlew assembleRelease
 ```
 
@@ -171,8 +171,8 @@ GitHub Actions iş akışı [`docs/ci/android.yml`](./docs/ci/android.yml) konum
 her `v*` etiketinde APK'yı derleyip eklemek için `.github/workflows/android.yml` olarak
 kopyalayın. Bu dosyayı oluşturmak `workflow` yetkisi olan bir jeton gerektirir
 (`gh auth refresh -s workflow`). CI derlemelerini imzalamak için dört değeri depo sırları
-olarak ekleyin (`MIHRAB_KEYSTORE_BASE64`, `MIHRAB_KEYSTORE_PASSWORD`, `MIHRAB_KEY_ALIAS`,
-`MIHRAB_KEY_PASSWORD`).
+olarak ekleyin (`MURAKABE_KEYSTORE_BASE64`, `MURAKABE_KEYSTORE_PASSWORD`, `MURAKABE_KEY_ALIAS`,
+`MURAKABE_KEY_PASSWORD`).
 
 ## Lisans
 

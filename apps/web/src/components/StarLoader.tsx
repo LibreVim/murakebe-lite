@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { MihrabSpinner } from '@/components/MihrabSpinner';
+import { MurakebeSpinner } from '@/components/MurakebeSpinner';
 import { cn } from '@/lib/utils';
 
 interface StarLoaderProps {
@@ -14,7 +14,7 @@ export function StarLoader({ label, size = 28, className }: StarLoaderProps) {
 
   return (
     <div role="status" className={cn('flex flex-col items-center gap-4', className)}>
-      <MihrabSpinner size={size} />
+      <MurakebeSpinner size={size} />
       {label ? <span className="eyebrow">{label}</span> : null}
       <span className="sr-only">{t('common.loading')}</span>
     </div>

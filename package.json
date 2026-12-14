@@ -1,7 +1,7 @@
 {
-  "name": "mihrab",
+  "name": "murakebe",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "packageManager": "pnpm@12.29.0",
   "engines": {
@@ -9,10 +9,10 @@
   },
   "scripts": {
     "dev": "pnpm --parallel --filter \"./apps/*\" dev",
-    "dev:web": "pnpm --filter @mihrab/web dev",
-    "dev:server": "pnpm --filter @mihrab/server dev",
-    "build": "pnpm --filter @mihrab/web build",
-    "start": "pnpm --filter @mihrab/server start",
+    "dev:web": "pnpm --filter @murakebe/web dev",
+    "dev:server": "pnpm --filter @murakebe/server dev",
+    "build": "pnpm --filter @murakebe/web build",
+    "start": "pnpm --filter @murakebe/server start",
     "typecheck": "pnpm -r --if-present typecheck",
     "lint": "biome check .",
     "format": "biome format --write ."

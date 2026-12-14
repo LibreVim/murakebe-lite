@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { GirihPattern } from '@/components/GirihPattern';
-import { MihrabMark } from '@/components/MihrabMark';
+import { MurakebeMark } from '@/components/MurakebeMark';
 import { SiteHeader } from '@/components/SiteHeader';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useTheme } from '@/hooks/useTheme';
@@ -70,7 +70,7 @@ export function SettingsPage() {
   const queryClient = useQueryClient();
   const desktop = !isNative();
 
-  useDocumentTitle(`${t('settings.title')} — mihrab`);
+  useDocumentTitle(`${t('settings.title')} — murakebe`);
 
   const toolsQuery = useQuery({
     queryKey: ['tools'],
@@ -240,7 +240,7 @@ export function SettingsPage() {
           </section>
 
           <div className="border-t border-line pt-10">
-            <MihrabMark size={64} className="mx-auto opacity-70" />
+            <MurakebeMark size={64} className="mx-auto opacity-70" />
           </div>
         </div>
       </main>

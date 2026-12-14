@@ -1,4 +1,4 @@
-package app.mihrab
+package io.github.subhanmammadli.murakebe
 
 import android.content.ContentValues
 import android.content.Context
@@ -16,7 +16,7 @@ class DownloadCancelledException : Exception("Download cancelled")
 /**
  * Renders a download on device: NewPipe gives direct stream URLs, OkHttp fetches
  * them, and FFmpegKit merges or converts. Finished files land in the public
- * Downloads/Mihrab folder on Android 10+, and in the app's Downloads folder on
+ * Downloads/Murakebe folder on Android 10+, and in the app's Downloads folder on
  * older releases where public storage needs a runtime permission.
  */
 class AndroidDownloader(private val context: Context) {
@@ -44,7 +44,7 @@ class AndroidDownloader(private val context: Context) {
 
         val source = Extractors.downloadSource(id, height, includeVideo)
         val title = displayName(source.title, id)
-        val work = File(context.cacheDir, "mihrab-download-${UUID.randomUUID()}")
+        val work = File(context.cacheDir, "murakebe-download-${UUID.randomUUID()}")
         work.mkdirs()
 
         try {
@@ -251,7 +251,7 @@ class AndroidDownloader(private val context: Context) {
     }
 
     companion object {
-        private const val FOLDER = "Mihrab"
+        private const val FOLDER = "Murakebe"
         private const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) " +
                 "Chrome/140.0 Mobile Safari/537.36"

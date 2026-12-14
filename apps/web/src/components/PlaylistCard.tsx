@@ -1,4 +1,4 @@
-import type { ChannelPlaylist } from '@mihrab/shared';
+import type { ChannelPlaylist } from '@murakebe/shared';
 import { ListVideo } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';

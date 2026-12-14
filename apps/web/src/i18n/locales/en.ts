@@ -5,16 +5,16 @@
  */
 export const en = {
   app: {
-    title: 'mihrab — a niche for your attention',
-    description: 'mihrab — a quiet, local-first video search app. No feed. No noise.',
-    tagline: 'A niche for your attention.',
+    title: 'murakebe — between looking and seeing',
+    description: 'murakebe — a quiet, local-first video search app. No feed. No noise.',
+    tagline: 'Between looking and seeing.',
   },
   common: {
     back: 'Go back',
-    home: 'mihrab home',
+    home: 'murakebe home',
     tryAgain: 'Try again',
     startOver: 'Start over',
-    backToNiche: 'Back to the niche',
+    backToNiche: 'Back home',
     loading: 'Loading',
     settings: 'Settings',
     search: 'Search',
@@ -137,7 +137,7 @@ export const en = {
     title: 'How do you want to watch?',
     message: 'Nothing is remembered. Every video asks again.',
     clean: 'Watch clean',
-    cleanHint: 'mihrab’s own player. No ads, no YouTube interface.',
+    cleanHint: 'murakebe’s own player. No ads, no YouTube interface.',
     ads: 'Watch with ads',
     adsHint: 'YouTube’s player. Ad revenue can reach the creator.',
     riskNote: 'Clean playback may put the creator’s rights at risk.',
@@ -147,18 +147,18 @@ export const en = {
     eyebrow: 'Why this choice',
     title: 'Ads, rights, and conscience',
     intro:
-      'mihrab does not hide what clean playback means. This page explains the trade-off plainly. It is not legal advice, and it is not a religious ruling.',
+      'murakebe does not hide what clean playback means. This page explains the trade-off plainly. It is not legal advice, and it is not a religious ruling.',
     technicalTitle: 'What “clean” actually does',
     technicalBody:
-      'Clean playback resolves the video’s media streams and plays them in mihrab’s own player. No YouTube watch page, no YouTube interface, and no ad request. Quality and subtitles are handled inside the app.',
+      'Clean playback resolves the video’s media streams and plays them in murakebe’s own player. No YouTube watch page, no YouTube interface, and no ad request. Quality and subtitles are handled inside the app.',
     legalTitle: 'What the rules say',
     legalBody:
-      'YouTube’s Terms of Service limit how content may be accessed and forbid downloading except where the service allows it. Rules, enforcement, and personal-use exceptions differ by country. mihrab cannot tell you what applies to you; this page is not legal advice.',
+      'YouTube’s Terms of Service limit how content may be accessed and forbid downloading except where the service allows it. Rules, enforcement, and personal-use exceptions differ by country. murakebe cannot tell you what applies to you; this page is not legal advice.',
     religiousTitle: 'A matter of conscience',
     religiousBody:
-      'Some people treat ad-free viewing as a purely technical choice. Others see it as a question of the creator’s right to earn from their work. mihrab takes no side. It publishes no fatwa and no religious ruling of its own.',
+      'Some people treat ad-free viewing as a purely technical choice. Others see it as a question of the creator’s right to earn from their work. murakebe takes no side. It publishes no fatwa and no religious ruling of its own.',
     scholarNote:
-      'If you want a religious answer, ask a qualified scholar you trust. Scholar-provided text, quoted with permission and attribution, can be added here later. mihrab will not write such a ruling itself.',
+      'If you want a religious answer, ask a qualified scholar you trust. Scholar-provided text, quoted with permission and attribution, can be added here later. murakebe will not write such a ruling itself.',
     sourcesTitle: 'Primary sources',
     sourceTerms: 'YouTube Terms of Service',
     sourceCreators: 'YouTube for Creators',
@@ -228,7 +228,7 @@ export const en = {
     qualityAuto: 'Auto',
     toolsSection: 'Tools',
     toolsDescription:
-      'mihrab uses yt-dlp to extract streams. It updates itself shortly after launch and once a day.',
+      'murakebe uses yt-dlp to extract streams. It updates itself shortly after launch and once a day.',
     ytDlpVersion: 'yt-dlp',
     ytDlpMissing: 'Not installed',
     ffmpeg: 'ffmpeg',
@@ -244,9 +244,9 @@ export const en = {
     source: 'Source code',
     localOnly: 'No account. No feed. Nothing leaves this device except the video you ask for.',
     linksSection: 'Links',
-    linkHandlerLabel: 'Open links in mihrab',
+    linkHandlerLabel: 'Open links in murakebe',
     linkHandlerDescription:
-      'Android can hand YouTube, TikTok and Instagram links to mihrab. Enable “Open by default” for this app, then links tapped elsewhere open here instead of a browser.',
+      'Android can hand YouTube, TikTok and Instagram links to murakebe. Enable “Open by default” for this app, then links tapped elsewhere open here instead of a browser.',
     linkHandlerButton: 'Link settings',
   },
   external: {
@@ -267,7 +267,7 @@ export const en = {
   },
   errors: {
     generic: 'Something went wrong.',
-    network: 'The local server could not be reached. Check that mihrab is running.',
+    network: 'The local server could not be reached. Check that murakebe is running.',
     bad_response: 'The server returned an unexpected response.',
     request_failed: 'Request failed ({{status}}).',
     invalid_request: 'The request was not valid.',

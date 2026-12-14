@@ -50,7 +50,7 @@ export function HomePage() {
             محراب
           </p>
 
-          <h1 className="wordmark relative z-10 mt-3 text-fg sm:mt-4">mihrab</h1>
+          <h1 className="wordmark relative z-10 mt-3 text-fg sm:mt-4">murakebe</h1>
 
           <p className="tagline relative z-10 mt-5 text-center sm:mt-6">{t('app.tagline')}</p>
 

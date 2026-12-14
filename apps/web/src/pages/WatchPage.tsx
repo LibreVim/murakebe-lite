@@ -59,7 +59,7 @@ export function WatchPage() {
   });
 
   const video = videoQuery.data;
-  useDocumentTitle(video ? `${video.title} — mihrab` : 'mihrab');
+  useDocumentTitle(video ? `${video.title} — murakebe` : 'murakebe');
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset scroll on a new video
   useEffect(() => {

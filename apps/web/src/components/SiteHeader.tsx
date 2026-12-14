@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import { LanguageMenu } from '@/components/LanguageMenu';
-import { MihrabMark } from '@/components/MihrabMark';
+import { MurakebeMark } from '@/components/MurakebeMark';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { cn } from '@/lib/utils';
 
@@ -17,13 +17,13 @@ export function Brand({ className }: { className?: string }) {
       aria-label={t('common.home')}
       className={cn('group flex shrink-0 items-center gap-2.5', className)}
     >
-      <MihrabMark
+      <MurakebeMark
         variant="compact"
         size={18}
         className="transition-transform duration-700 group-hover:rotate-45"
       />
       <span className="font-serif text-[21px] font-medium leading-none tracking-[-0.025em] text-fg">
-        mihrab
+        murakebe
       </span>
     </Link>
   );

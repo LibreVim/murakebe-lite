@@ -71,7 +71,7 @@ export function scheduleYtDlpUpdate(log: {
   info: (message: string) => void;
   warn: (message: string, error?: unknown) => void;
 }): void {
-  if (process.env.MIHRAB_AUTO_UPDATE === 'off') return;
+  if (process.env.MURAKABE_AUTO_UPDATE === 'off') return;
 
   const run = async () => {
     try {

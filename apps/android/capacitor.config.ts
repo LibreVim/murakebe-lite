@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'app.mihrab',
-  appName: 'mihrab',
+  appId: 'io.github.subhanmammadli.murakebe',
+  appName: 'murakebe',
   webDir: '../web/dist',
   backgroundColor: '#0b0f14',
   server: {

@@ -1,8 +1,8 @@
-# mihrab
+# murakebe
 
 **English** · [Türkçe](./README.tr.md)
 
-[![Latest release](https://img.shields.io/github/v/release/subhan-mammadli/mihrab?sort=semver&label=release)](https://github.com/subhan-mammadli/mihrab/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/subhan-mammadli/murakebe?sort=semver&label=release)](https://github.com/subhan-mammadli/murakebe/releases/latest)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](./LICENSE)
 [![Android 8+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](#android)
 
@@ -14,7 +14,7 @@ no comments, no autoplay.
 ## Download
 
 The Android APK is attached to every release:
-[github.com/subhan-mammadli/mihrab/releases/latest](https://github.com/subhan-mammadli/mihrab/releases/latest).
+[github.com/subhan-mammadli/murakebe/releases/latest](https://github.com/subhan-mammadli/murakebe/releases/latest).
 
 The desktop app runs from source (`pnpm install && pnpm dev`, see below).
 
@@ -47,11 +47,11 @@ below.
 ## Opening links
 
 The Android app claims `youtube.com`, `youtu.be`, `tiktok.com` (including `vm.` and `vt.`
-short links) and `instagram.com` links, so a tapped link can open straight in mihrab
+short links) and `instagram.com` links, so a tapped link can open straight in murakebe
 instead of a browser. Android may still prefer the installed YouTube app or the default
 browser for those domains; the **Link settings** button on the settings page opens the
-system "Open by default" screen where mihrab can be allowed to handle them. Sharing a link
-from any app with **Share → mihrab** also works and needs no configuration.
+system "Open by default" screen where murakebe can be allowed to handle them. Sharing a link
+from any app with **Share → murakebe** also works and needs no configuration.
 
 On desktop the web app accepts the same links through a query string, which is handy for
 shortcuts and launchers: `http://127.0.0.1:5173/?url=https://youtu.be/…`. A pasted link in
@@ -60,8 +60,8 @@ the search box always works on both platforms.
 ## Playback choice
 
 Each video asks **Sade izle / Reklamlı izle** before it plays, and the answer is never
-remembered. Clean playback uses mihrab's own player and no ads. Ad-supported playback
-embeds YouTube's own player and hides mihrab's quality, subtitle and download controls;
+remembered. Clean playback uses murakebe's own player and no ads. Ad-supported playback
+embeds YouTube's own player and hides murakebe's quality, subtitle and download controls;
 if the embed cannot play, the app falls back to clean playback and says so.
 
 The clean option states that it may put the creator's rights at risk. The "Why?" page
@@ -75,7 +75,7 @@ YouTube sometimes answers extraction with **"Sign in to confirm you're not a bot
 is not a broken link: YouTube treats many VPN, proxy and datacenter addresses as
 suspicious. Metadata still loads from the public watch page, and the player shows a
 specific message asking you to turn the VPN or proxy off and try again. Residential
-connections play normally. `yt-dlp` cookies are not bundled, so mihrab never needs a
+connections play normally. `yt-dlp` cookies are not bundled, so murakebe never needs a
 YouTube account.
 
 ## Downloads and tools
@@ -87,12 +87,12 @@ progressive stream. Settings shows the current `yt-dlp` and `ffmpeg` status and 
 manual update.
 
 `yt-dlp` also updates itself 20 seconds after launch and then daily, because YouTube
-changes break extraction. Set `MIHRAB_AUTO_UPDATE=off` to disable that.
+changes break extraction. Set `MURAKABE_AUTO_UPDATE=off` to disable that.
 
 ## TikTok and Instagram
 
 A pasted single-post TikTok or Instagram link opens in the same quiet player instead of a
-feed. On desktop, `yt-dlp` resolves the post and mihrab proxies the media with Range
+feed. On desktop, `yt-dlp` resolves the post and murakebe proxies the media with Range
 support; the page can share the original link and download MP4 or MP3 like any video. On
 Android the app reads the public post page (TikTok's server-rendered data and Instagram's
 captioned embed) and serves the direct MP4 through the same Range proxy, keeping the
@@ -138,7 +138,7 @@ pnpm dev
 ## Android
 
 ```sh
-pnpm --filter @mihrab/web build
+pnpm --filter @murakebe/web build
 cd apps/android
 pnpm exec cap sync android
 cd android
@@ -149,17 +149,17 @@ The debug APK is written to `apps/android/android/app/build/outputs/apk/debug/ap
 
 Downloads run on device too: NewPipeExtractor yields the streams, OkHttp fetches them,
 and FFmpegKit (the `audio` package with libmp3lame) merges video with audio or converts to
-MP3. Finished files land in `Downloads/Mihrab` on Android 10+; older releases use the
+MP3. Finished files land in `Downloads/Murakebe` on Android 10+; older releases use the
 app's external Downloads folder. The APK is larger (about 53 MB) because the FFmpeg
 libraries are bundled.
 
 For a release build, point Gradle at a keystore through environment variables:
 
 ```sh
-export MIHRAB_KEYSTORE=/absolute/path/to/mihrab.jks
-export MIHRAB_KEYSTORE_PASSWORD=...
-export MIHRAB_KEY_ALIAS=...
-export MIHRAB_KEY_PASSWORD=...
+export MURAKABE_KEYSTORE=/absolute/path/to/murakebe.jks
+export MURAKABE_KEYSTORE_PASSWORD=...
+export MURAKABE_KEY_ALIAS=...
+export MURAKABE_KEY_PASSWORD=...
 cd apps/android/android && ./gradlew assembleRelease
 ```
 
@@ -167,8 +167,8 @@ Without these variables the release APK is signed with the debug key so it stays
 A GitHub Actions workflow is ready at [`docs/ci/android.yml`](./docs/ci/android.yml); copy it
 to `.github/workflows/android.yml` to build and attach the APK whenever a `v*` tag is pushed.
 Creating that file needs a token with the `workflow` scope (`gh auth refresh -s workflow`).
-Add the four values as repository secrets (`MIHRAB_KEYSTORE_BASE64`,
-`MIHRAB_KEYSTORE_PASSWORD`, `MIHRAB_KEY_ALIAS`, `MIHRAB_KEY_PASSWORD`) to sign CI builds.
+Add the four values as repository secrets (`MURAKABE_KEYSTORE_BASE64`,
+`MURAKABE_KEYSTORE_PASSWORD`, `MURAKABE_KEY_ALIAS`, `MURAKABE_KEY_PASSWORD`) to sign CI builds.
 
 ## License
 

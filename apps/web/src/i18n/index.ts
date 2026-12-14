@@ -11,8 +11,9 @@ import {
   normalizeLanguage,
 } from '@/i18n/registry';
 import { setApiLanguage } from '@/lib/language';
+import { readStored } from '@/lib/storage';
 
-export const LANGUAGE_STORAGE_KEY = 'mihrab-language';
+export const LANGUAGE_STORAGE_KEY = 'murakebe-language';
 
 const resources = {
   en: { translation: en },
@@ -22,7 +23,7 @@ const resources = {
 /** Stored choice first, then the browser's preference, then English. */
 export function detectLanguage(): LanguageCode {
   try {
-    const stored = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+    const stored = readStored(LANGUAGE_STORAGE_KEY);
     if (stored && normalizeLanguage(stored)) return normalizeLanguage(stored) as LanguageCode;
   } catch {
     // Storage can be unavailable; detection simply falls through.

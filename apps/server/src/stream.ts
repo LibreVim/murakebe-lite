@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
-import type { StreamInfo } from '@mihrab/shared';
+import type { StreamInfo } from '@murakebe/shared';
 import { LRUCache } from 'lru-cache';
 
 const execFileAsync = promisify(execFile);

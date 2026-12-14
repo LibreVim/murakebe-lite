@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import cors from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
-import { type Language, LanguageSchema } from '@mihrab/shared';
+import { type Language, LanguageSchema } from '@murakebe/shared';
 import Fastify from 'fastify';
 import {
   contentDisposition,

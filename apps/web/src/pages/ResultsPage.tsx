@@ -1,4 +1,4 @@
-import type { ChannelSummary, SearchResult } from '@mihrab/shared';
+import type { ChannelSummary, SearchResult } from '@murakebe/shared';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -35,7 +35,7 @@ export function ResultsPage() {
 
   const query = (params.get('q') ?? '').trim();
   const mode: Mode = params.get('type') === 'channels' ? 'channels' : 'videos';
-  useDocumentTitle(query ? `${query} — mihrab` : 'mihrab');
+  useDocumentTitle(query ? `${query} — murakebe` : 'murakebe');
 
   const search = useInfiniteQuery({
     queryKey: ['search', mode, query],

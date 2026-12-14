@@ -121,7 +121,7 @@ export async function prepareDownload(
   sourceUrl: string,
   request: DownloadRequest,
 ): Promise<PreparedDownload> {
-  const dir = await mkdtemp(join(tmpdir(), 'mihrab-download-'));
+  const dir = await mkdtemp(join(tmpdir(), 'murakebe-download-'));
   const cleanup = () => rm(dir, { recursive: true, force: true }).catch(() => undefined);
 
   try {

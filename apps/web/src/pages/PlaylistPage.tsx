@@ -30,7 +30,7 @@ export function PlaylistPage() {
   });
 
   const playlist = playlistQuery.data;
-  useDocumentTitle(playlist ? `${playlist.title} — mihrab` : 'mihrab');
+  useDocumentTitle(playlist ? `${playlist.title} — murakebe` : 'murakebe');
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset scroll on a new playlist
   useEffect(() => {
