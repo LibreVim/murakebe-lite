@@ -14,6 +14,12 @@ import { api } from '@/lib/api';
 import { translateError } from '@/lib/errors';
 import { isNative, openLinkSettings } from '@/lib/native';
 import { type DefaultQuality, QUALITY_OPTIONS, updateSettings, useSettings } from '@/lib/settings';
+import {
+  resetInstallId,
+  setTelemetryEnabled,
+  telemetryPayload,
+  useTelemetry,
+} from '@/lib/telemetry';
 import { cn } from '@/lib/utils';
 
 function Pill({
@@ -67,6 +73,7 @@ export function SettingsPage() {
   const { language, languages, setLanguage } = useLanguage();
   const { theme, setTheme } = useTheme();
   const settings = useSettings();
+  const telemetry = useTelemetry();
   const queryClient = useQueryClient();
   const desktop = !isNative();
 
@@ -163,6 +170,50 @@ export function SettingsPage() {
                 ))}
               </div>
             </Row>
+          </section>
+
+          <section className="border-t border-line py-5">
+            <p className="eyebrow mb-3">{t('settings.privacySection')}</p>
+            <Row
+              label={t('settings.telemetryLabel')}
+              description={t('settings.telemetryDescription')}
+            >
+              <div className="flex rounded-full border border-line bg-surface/55 p-0.5">
+                <Pill active={telemetry.enabled} onClick={() => setTelemetryEnabled(true)}>
+                  {t('settings.telemetryOn')}
+                </Pill>
+                <Pill active={!telemetry.enabled} onClick={() => setTelemetryEnabled(false)}>
+                  {t('settings.telemetryOff')}
+                </Pill>
+              </div>
+            </Row>
+            <details className="pt-1">
+              <summary className="cursor-pointer list-none text-[12px] font-medium text-gold-bright transition-colors hover:text-fg">
+                {t('settings.telemetryPayload')}
+              </summary>
+              <pre className="mt-3 overflow-x-auto rounded-lg border border-line bg-surface/55 p-3 text-[11.5px] leading-relaxed text-fg/90">
+                {JSON.stringify(telemetryPayload(telemetry), null, 2)}
+              </pre>
+              <p className="mt-2 max-w-md text-[11.5px] leading-relaxed text-muted">
+                {t('settings.telemetryPayloadNote')}
+              </p>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                <span className="text-[11.5px] tabular-nums text-muted">
+                  {t('settings.telemetryLastSent')}:{' '}
+                  {telemetry.lastPing ?? t('settings.telemetryNever')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => resetInstallId()}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-[11.5px] font-medium text-muted transition-colors hover:border-gold/35 hover:text-gold-bright"
+                >
+                  {t('settings.telemetryReset')}
+                </button>
+              </div>
+              <p className="mt-2 max-w-md text-[11.5px] leading-relaxed text-muted/80">
+                {t('settings.telemetryResetNote')}
+              </p>
+            </details>
           </section>
 
           <section className="border-t border-line py-5">

@@ -20,11 +20,11 @@ Masaüstü uygulaması kaynaktan çalışır (`pnpm install && pnpm dev`, aşağ
 
 ## Ekran görüntüleri
 
-| Arama | İzle |
-| --- | --- |
+| Arama                                             | İzle                                                    |
+| ------------------------------------------------- | ------------------------------------------------------- |
 | ![Arama sonuçları](./docs/screenshots/search.png) | ![Sade / reklamlı seçimi](./docs/screenshots/watch.png) |
-| **Kanal: videolar, Shorts ve gönderiler** | **Ayarlar** |
-| ![Kanal sayfası](./docs/screenshots/channel.png) | ![Ayarlar](./docs/screenshots/settings.png) |
+| **Kanal: videolar, Shorts ve gönderiler**         | **Ayarlar**                                             |
+| ![Kanal sayfası](./docs/screenshots/channel.png)  | ![Ayarlar](./docs/screenshots/settings.png)             |
 
 ## Durum
 

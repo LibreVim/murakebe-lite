@@ -20,11 +20,11 @@ The desktop app runs from source (`pnpm install && pnpm dev`, see below).
 
 ## Screenshots
 
-| Search | Watch |
-| --- | --- |
+| Search                                           | Watch                                                            |
+| ------------------------------------------------ | ---------------------------------------------------------------- |
 | ![Search results](./docs/screenshots/search.png) | ![The clean / ad-supported choice](./docs/screenshots/watch.png) |
-| **Channel: videos, Shorts and posts** | **Settings** |
-| ![Channel page](./docs/screenshots/channel.png) | ![Settings](./docs/screenshots/settings.png) |
+| **Channel: videos, Shorts and posts**            | **Settings**                                                     |
+| ![Channel page](./docs/screenshots/channel.png)  | ![Settings](./docs/screenshots/settings.png)                     |
 
 ## Status
 

@@ -1,6 +1,8 @@
+import { useEffect } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 
 import { DeepLinkHandler } from '@/components/DeepLinkHandler';
+import { sendPingIfDue } from '@/lib/telemetry';
 import { ChannelPage } from '@/pages/ChannelPage';
 import { ExternalPage } from '@/pages/ExternalPage';
 import { HistoryPage } from '@/pages/HistoryPage';
@@ -12,6 +14,10 @@ import { WatchPage } from '@/pages/WatchPage';
 import { WhyCleanPage } from '@/pages/WhyCleanPage';
 
 export function App() {
+  useEffect(() => {
+    void sendPingIfDue();
+  }, []);
+
   return (
     <>
       <DeepLinkHandler />

@@ -1,0 +1,25 @@
+#:schema node_modules/wrangler/config-schema.json
+name = "murakebe-telemetry"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# Workers free tier: 100k requests/day, D1 free tier: 5M rows read/day.
+# Nothing here costs money at this app's scale.
+
+[observability]
+enabled = true
+
+# Raw rows are deleted after 90 days by the Worker's scheduled handler.
+[triggers]
+crons = ["17 3 * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "murakebe-telemetry"
+database_id = "3f0d8579-7502-4744-9739-59da9d7259d8"
+
+[vars]
+# Endpoint: https://murakebe-telemetry.murakebe.workers.dev
+# Secrets (set with `wrangler secret put`, never committed):
+#   PING_SECRET  HMAC key for install ids
+#   STATS_TOKEN  bearer token for /stats and /v1/stats
