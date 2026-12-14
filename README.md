@@ -1,5 +1,11 @@
 # mihrab
 
+**English** · [Türkçe](./README.tr.md)
+
+[![Latest release](https://img.shields.io/github/v/release/subhan-mammadli/mihrab?sort=semver&label=release)](https://github.com/subhan-mammadli/mihrab/releases/latest)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](./LICENSE)
+[![Android 8+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](#android)
+
 > A niche for your attention.
 
 A quiet, local-first video search app. Search, watch, leave. No feed, no recommendations,
@@ -11,6 +17,14 @@ The Android APK is attached to every release:
 [github.com/subhan-mammadli/mihrab/releases/latest](https://github.com/subhan-mammadli/mihrab/releases/latest).
 
 The desktop app runs from source (`pnpm install && pnpm dev`, see below).
+
+## Screenshots
+
+| Search | Watch |
+| --- | --- |
+| ![Search results](./docs/screenshots/search.png) | ![The clean / ad-supported choice](./docs/screenshots/watch.png) |
+| **Channel: videos, Shorts and posts** | **Settings** |
+| ![Channel page](./docs/screenshots/channel.png) | ![Settings](./docs/screenshots/settings.png) |
 
 ## Status
 
