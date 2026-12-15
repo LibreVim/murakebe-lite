@@ -1,6 +1,6 @@
 # Roadmap — one item per session, in order
 
-## 1. Resilience fallbacks (next)
+## 1. Resilience fallbacks (done 2026-12-15)
 - Clean-mode error screen in `apps/web/src/pages/WatchPage.tsx`: add a
   "watch with ads" button next to retry (`streamQuery.isError` branch).
   Ads mode already falls back clean→ads; make it bidirectional *on error
@@ -12,7 +12,7 @@
 - Acceptance: with extraction broken, user can still search and watch
   (with ads). `bash scripts/smoke.sh` still green.
 
-## 2. Keyword filter (main app)
+## 2. Keyword filter (main app) (next)
 Spec locked:
 - Server-side filtering at search, video, stream (before resolve),
   playlist, channel, download, history.

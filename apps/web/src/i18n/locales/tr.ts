@@ -125,6 +125,7 @@ export const tr = {
       'Gizli olabilir, kaldırılmış olabilir ya da bulunduğun bölgede engellenmiş olabilir.',
     loadErrorTitle: 'Bu video yüklenemedi.',
     adFallback: 'Reklamlı oynatma burada açılamadı, sade izlemeye geçildi.',
+    adsFallbackHint: 'Reklamlı oynatıcı çözümleme kullanmaz; bu video orada hâlâ açılabilir.',
     dismiss: 'Kapat',
     cleanMode: 'Sade oynatma',
     adMode: 'Reklamlı',

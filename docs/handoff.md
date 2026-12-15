@@ -8,15 +8,20 @@
   single `INTERNET` permission, `minSdk 26`.
 - This file + `AGENTS.md` + `scripts/smoke.sh` were added so a fresh session
   can continue without re-deriving context. Verify with `bash scripts/smoke.sh`.
+- Resilience fallbacks (roadmap #1) done: clean-mode error screen offers
+  "watch with ads", and `/api/search` retries through `yt-dlp ytsearch` when
+  InnerTube fails. `yt-dlp -U` updates already run independently of releases
+  (`/api/tools/ytdlp/update`, daily auto-update), so that optional part needed
+  no new code.
 
 ## Next single task
-1. **Resilience fallbacks** (roadmap #1) — smallest, highest value:
-   clean-mode error screen gets a "watch with ads" button; `/api/search`
-   falls back to `yt-dlp ytsearch` when InnerTube fails.
-2. Then **keyword filter** (roadmap #2) in the main app.
-3. **Lite spike** (roadmap #4) only after the above, in `apps/lite`.
+1. **Keyword filter** (roadmap #2) in the main app.
+2. Then **Lite spike** (roadmap #4), in `apps/lite`.
 
 ## Blockers / known limits
+- Fallback search (`yt-dlp ytsearch`) returns one page only, without publish
+  dates or channel avatars, and cannot continue paging. It is a safety net,
+  not a replacement for InnerTube search.
 - `.github/workflows/*` cannot be pushed (token lacks `workflow` scope);
   staged copy at `docs/ci/android.yml`.
 - Windows `ytDlp: null` cannot be verified under Wine (PyInstaller one-file

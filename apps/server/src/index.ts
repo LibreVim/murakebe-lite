@@ -19,6 +19,7 @@ import {
   resolveExternal,
 } from './external.js';
 import { InvalidContinuationError } from './pagination.js';
+import { searchWithYtDlp } from './search-fallback.js';
 import {
   getManifest,
   getStreamInfo,
@@ -100,7 +101,19 @@ app.get('/api/search', async (request, reply) => {
     return await searchVideos(q, lang, continuation);
   } catch (error) {
     if (error instanceof InvalidContinuationError) return invalidContinuation(reply);
-    request.log.error({ err: error }, 'search failed');
+    request.log.warn({ err: error, q }, 'search failed, trying yt-dlp');
+
+    // Continuation tokens are InnerTube state and mean nothing to yt-dlp.
+    if (!continuation) {
+      try {
+        const results = await searchWithYtDlp(q, lang);
+        request.log.info({ q, results: results.length }, 'search served by yt-dlp fallback');
+        return { query: q, results, continuation: null };
+      } catch (fallbackError) {
+        request.log.error({ err: fallbackError, q }, 'yt-dlp search fallback failed');
+      }
+    }
+
     return reply.code(502).send({
       error: 'search_failed',
       message: 'Search is unavailable right now. Try again in a moment.',

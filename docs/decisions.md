@@ -34,6 +34,9 @@
   no recovery; real enforcement belongs to the OS (Family Link etc.).
 - Honest-claims rule: "no ads load, no account, no watch profile" — never
   "zero requests to Google". Offline downloads are the zero-request path.
+- Search has a second path: when InnerTube search fails, `/api/search` runs
+  `yt-dlp ytsearch` (flat, one page, no dates). Slower (~3 s), but discovery
+  failing is total breakage while playback has ads mode to fall back on.
 - Session memory lives in the repo (`AGENTS.md`, `docs/handoff.md`,
   `docs/roadmap.md`, `docs/decisions.md`), not in a chat session.
   One task per session; update the handoff before ending.

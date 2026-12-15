@@ -126,6 +126,7 @@ export const en = {
     goneMessage: 'It may be private, removed, or blocked in your region.',
     loadErrorTitle: 'Could not load this video.',
     adFallback: 'Ads could not play here, so clean playback was opened instead.',
+    adsFallbackHint: 'The ads player does not need extraction, so this video may still play there.',
     dismiss: 'Dismiss',
     cleanMode: 'Clean playback',
     adMode: 'With ads',
