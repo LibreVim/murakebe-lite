@@ -1,9 +1,12 @@
 # Handoff — start every new session here
 
 ## Status
-- v0.1.2 published: `murakebe.apk`, `Murakebe.AppImage`, `Murakebe.deb`,
-  `Murakebe.exe` + `SHA256SUMS.txt` (permanent names, latest-download URLs).
-  This release carries the resilience fallbacks (roadmap #1).
+- v0.1.2 published: <https://github.com/subhan-mammadli/murakebe/releases/tag/v0.1.2>
+  with `murakebe.apk`, `Murakebe.AppImage`, `Murakebe.deb`, `Murakebe.exe` +
+  `SHA256SUMS.txt` (permanent names, latest-download URLs). This release
+  carries the resilience fallbacks (roadmap #1). Latest URLs return 200 and
+  the downloaded APK hash matches `SHA256SUMS.txt`; the Pages site shows
+  v0.1.2.
 - Site + README download tables cover 4 platforms. Telemetry counter: 2
   installs (1 windows, 1 android), all AZ. APK verified GMS-free:
   single `INTERNET` permission, `minSdk 26`, `versionCode 3`, signed with the
