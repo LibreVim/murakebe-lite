@@ -3,7 +3,7 @@
   "productName": "Murakebe",
   "desktopName": "murakebe.desktop",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "murakebe for the desktop",
   "main": "src/main.cjs",
   "author": {
@@ -15,9 +15,9 @@
     "tools": "bash scripts/fetch-tools.sh",
     "runtime": "node scripts/build-runtime.mjs",
     "start": "electron .",
-    "dist:linux": "pnpm tools && pnpm runtime && electron-builder --linux AppImage deb",
-    "dist:win": "pnpm tools:win && pnpm runtime && electron-builder --win portable",
-    "dist": "pnpm tools && pnpm runtime && electron-builder",
+    "dist:linux": "pnpm run tools && pnpm run runtime && electron-builder --linux AppImage deb",
+    "dist:win": "pnpm run tools:win && pnpm run runtime && electron-builder --win portable",
+    "dist": "pnpm run tools && pnpm run runtime && electron-builder",
     "tools:win": "bash scripts/fetch-tools.sh --windows"
   },
   "devDependencies": {

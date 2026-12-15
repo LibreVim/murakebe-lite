@@ -38,6 +38,8 @@ Spec locked:
 - Acceptance: blocked keyword never resolves a stream (no wasted yt-dlp
   run); protected keyword cannot be saved; same list used by Lite later,
   guarded by an equality test.
+- Android parity is part of the item: `MurakebeServer.kt` serves the same
+  `/api` contract, so the filter must land there too before release.
 
 ## 3. Keyword filter (Lite)
 Same spec in C#. The protected JSON is embedded into both builds.
@@ -63,6 +65,15 @@ LibVLCSharp playback. Run under Wine with .NET 4.8.
 - F-Droid / IzzyOnDroid submission; winget manifest; AUR + Flathub.
 - 15-second video: old laptop boots → search → plays, no ads, no feed.
 - Announce to one community at a time; answer every comment within 48 h.
+
+## 7. Android search fallback (needs a decision)
+- Android's search goes through NewPipeExtractor in `MurakebeServer.kt`.
+  If that breaks, discovery dies there while desktop keeps working through
+  `yt-dlp ytsearch` (yt-dlp does not exist on Android).
+- Options: a second NewPipe client / extractor path, parsing YouTube's
+  `ytInitialData` directly, or accepting the gap until an app update.
+- Do not ship a WebView-based search without checking the contract and the
+  no-profile rule. Write the choice one line in `docs/decisions.md`.
 
 ## Explicitly out of scope
 - Windows XP (no netstandard2.0, no usable TLS/CA stack, no `<video>`).

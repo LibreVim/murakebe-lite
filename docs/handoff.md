@@ -1,11 +1,13 @@
 # Handoff — start every new session here
 
 ## Status
-- v0.1.1 published: `murakebe.apk`, `Murakebe.AppImage`, `Murakebe.deb`,
+- v0.1.2 published: `murakebe.apk`, `Murakebe.AppImage`, `Murakebe.deb`,
   `Murakebe.exe` + `SHA256SUMS.txt` (permanent names, latest-download URLs).
+  This release carries the resilience fallbacks (roadmap #1).
 - Site + README download tables cover 4 platforms. Telemetry counter: 2
   installs (1 windows, 1 android), all AZ. APK verified GMS-free:
-  single `INTERNET` permission, `minSdk 26`.
+  single `INTERNET` permission, `minSdk 26`, `versionCode 3`, signed with the
+  `murakebe` release key (cert SHA-256 `07:77:6D:CE:…:B5`).
 - This file + `AGENTS.md` + `scripts/smoke.sh` were added so a fresh session
   can continue without re-deriving context. Verify with `bash scripts/smoke.sh`.
 - Resilience fallbacks (roadmap #1) done: clean-mode error screen offers
@@ -13,6 +15,10 @@
   InnerTube fails. `yt-dlp -U` updates already run independently of releases
   (`/api/tools/ytdlp/update`, daily auto-update), so that optional part needed
   no new code.
+- v0.1.2 checks: `pnpm typecheck`, `bash scripts/smoke.sh`, AppImage boot
+  (`/api/health`, `/`, hashed asset, `/api/search` all 200), packaged
+  `server.mjs` health = 0.1.2, APK signature + `aapt` badging, deb metadata.
+  The Windows exe was built but not runtime-tested (same Wine limit as below).
 
 ## Next single task
 1. **Keyword filter** (roadmap #2) in the main app.
@@ -49,5 +55,7 @@
   still go to Google. Offline downloaded files make zero requests.
 
 ## Measurements (this machine: i5-4200M, ~7.8 GB)
-AppImage 189 MB · idle PSS ~361 MB (9 procs) · server up ~2.3 s ·
-search 0.87 s · video resolve ~7.9 s · `yt-dlp --version` ~1.1 s.
+AppImage 189 MB · deb 160 MB · portable exe 159 MB · APK 51 MB ·
+idle PSS ~361 MB (9 procs) · server up ~2.3 s · search 0.87 s ·
+fallback search ~3.2 s (one `yt-dlp` process, one page) · video resolve ~7.9 s ·
+`yt-dlp --version` ~1.1 s.

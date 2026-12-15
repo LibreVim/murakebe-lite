@@ -41,7 +41,7 @@ import {
   searchVideos,
 } from './youtube.js';
 
-const VERSION = '0.1.1';
+const VERSION = '0.1.2';
 const HOST = process.env.HOST ?? '127.0.0.1';
 const PORT = Number(process.env.PORT ?? 8787);
 

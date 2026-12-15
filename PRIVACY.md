@@ -17,7 +17,7 @@ That request contains exactly this, and nothing else:
 {
   "install": "4f0f0b0e-6c3a-4f4a-9a63-2b1f0f5f9b3e",
   "platform": "android",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "locale": "tr"
 }
 ```

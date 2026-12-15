@@ -29,8 +29,8 @@ pnpm --filter murakebe-desktop dist:win     # portable .exe
 The result is one file per platform:
 
 ```sh
-chmod +x Murakebe-0.1.1-x86_64.AppImage
-./Murakebe-0.1.1-x86_64.AppImage
+chmod +x Murakebe-0.1.2-x86_64.AppImage
+./Murakebe-0.1.2-x86_64.AppImage
 ```
 
 `dist:linux` also asks electron-builder for a `.deb`, which needs `fpm` and `libcrypt.so.1`.

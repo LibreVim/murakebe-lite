@@ -89,3 +89,5 @@ fetch_windows() {
 
 [ "$want_linux" = 1 ] && fetch_linux
 [ "$want_windows" = 1 ] && fetch_windows
+
+exit 0

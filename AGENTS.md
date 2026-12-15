@@ -65,12 +65,16 @@ Node >= 22, `pnpm@12.29.0` (pinned by `packageManager`). License GPL-3.0.
   plus `SHA256SUMS.txt`. Users install via `releases/latest/download/<name>`.
 - `appId` / package: `io.github.subhanmammadli.murakebe`. Name: **Murakebe**.
 - Version lives in root `package.json` and per-package `version` fields
-  (currently 0.1.1) — bump all of them together.
+  (currently 0.1.2) — bump all of them together.
 
 ## Known traps
 
 - Windows build needs `ELECTRON_BUILDER_COMPRESSION_LEVEL=5` on this
   7.6 GB machine, otherwise electron-builder OOMs at `-mx=9`.
+- electron-builder 26.18 spawns `pnpm` directly; this machine's global pnpm
+  is a shebang-less shim, so the build dies with `spawn ENOEXEC`. Prepend a
+  tiny wrapper to `PATH`: `#!/bin/sh` + `exec node
+  /usr/lib/node_modules/pnpm/bin/pnpm.mjs "$@"`. Both desktop targets use it.
 - AppImage tests need `--no-sandbox`.
 - Do not push `.github/workflows/*` — the token lacks the `workflow`
   scope. `docs/ci/android.yml` is the staged copy.
