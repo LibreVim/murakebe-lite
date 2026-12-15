@@ -15,14 +15,17 @@ no comments, no autoplay.
 
 ## Download
 
-| Platform     | File                                                                                                          | Notes                                          |
-| ------------ | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| Android 8+   | [`murakebe.apk`](https://github.com/subhan-mammadli/murakebe/releases/latest/download/murakebe.apk)           | ~51 MB, arm64 and x86_64, no Play Store needed |
-| Linux x86_64 | [`Murakebe.AppImage`](https://github.com/subhan-mammadli/murakebe/releases/latest/download/Murakebe.AppImage) | ~190 MB, one file, no installation             |
+| Platform       | File                                                                                                          | Notes                                          |
+| -------------- | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Android 8+     | [`murakebe.apk`](https://github.com/subhan-mammadli/murakebe/releases/latest/download/murakebe.apk)           | ~51 MB, arm64 and x86_64, no Play Store needed |
+| Linux x86_64   | [`Murakebe.AppImage`](https://github.com/subhan-mammadli/murakebe/releases/latest/download/Murakebe.AppImage) | ~189 MB, one file, no installation             |
+| Linux (Debian) | [`Murakebe.deb`](https://github.com/subhan-mammadli/murakebe/releases/latest/download/Murakebe.deb)           | ~160 MB, installs to `/opt/Murakebe`           |
+| Windows x86_64 | [`Murakebe.exe`](https://github.com/subhan-mammadli/murakebe/releases/latest/download/Murakebe.exe)           | ~159 MB, portable, no admin rights             |
 
-Both links always point at the newest release. The AppImage is executable after
+All links always point at the newest release. The AppImage is executable after
 `chmod +x`; it carries `yt-dlp` and `ffmpeg` inside, so nothing has to be installed first.
-Windows and macOS builds are not published yet; see [apps/desktop](./apps/desktop).
+The same tools are bundled for Windows. macOS is not published yet; see
+[apps/desktop](./apps/desktop).
 
 ## Screenshots
 
@@ -125,7 +128,7 @@ without touching layout code.
 
 ## Requirements
 
-Only for building from source. The published AppImage already contains `yt-dlp` and
+Only for building from source. The published desktop builds already contain `yt-dlp` and
 `ffmpeg`, and the APK contains the on-device extractor and FFmpeg libraries.
 
 - Node.js 22+
@@ -141,10 +144,12 @@ interface. It listens on a private loopback port, waits for `/api/health`, and s
 app in a real window rather than a browser tab. Closing the window stops the server.
 
 ```sh
-pnpm --filter @murakebe/desktop tools     # fetch yt-dlp and ffmpeg into vendor/
-pnpm --filter @murakebe/desktop runtime   # bundle the server and copy the web build
-pnpm --filter @murakebe/desktop start     # run it unpackaged
-pnpm --filter @murakebe/desktop dist      # AppImage in apps/desktop/release/
+pnpm --filter murakebe-desktop tools     # fetch Linux yt-dlp and ffmpeg into vendor/
+pnpm --filter murakebe-desktop tools:win # fetch the Windows binaries into vendor/win32/
+pnpm --filter murakebe-desktop runtime   # bundle the server and copy the web build
+pnpm --filter murakebe-desktop start     # run it unpackaged
+pnpm --filter murakebe-desktop dist:linux # AppImage + .deb in apps/desktop/release/
+pnpm --filter murakebe-desktop dist:win   # portable .exe
 ```
 
 `yt-dlp` updates itself, so the packaged copy is seeded into the writable user-data

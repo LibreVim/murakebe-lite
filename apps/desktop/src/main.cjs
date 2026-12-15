@@ -35,16 +35,31 @@ function vendorDir() {
     : path.join(__dirname, '..', 'vendor');
 }
 
+const isWindows = process.platform === 'win32';
+const toolFile = (name) => (isWindows ? `${name}.exe` : name);
+
+/**
+ * Windows binaries live in `vendor/win32`, the Linux ones in `vendor`. The
+ * packaged app keeps that layout too, so the same lookup works unpackaged.
+ */
+function findTool(name) {
+  const file = toolFile(name);
+  const candidates = isWindows
+    ? [path.join(vendorDir(), 'win32', file), path.join(vendorDir(), file)]
+    : [path.join(vendorDir(), file)];
+  return candidates.find((candidate) => fs.existsSync(candidate)) ?? null;
+}
+
 /**
  * yt-dlp updates itself in place, so it has to live somewhere writable. The
  * copy inside the package (read-only AppImage) is only a seed.
  */
 function seedTool(name) {
-  const source = path.join(vendorDir(), name);
-  const target = path.join(app.getPath('userData'), 'bin', name);
+  const source = findTool(name);
+  const target = path.join(app.getPath('userData'), 'bin', toolFile(name));
   try {
     fs.mkdirSync(path.dirname(target), { recursive: true });
-    if (fs.existsSync(source)) {
+    if (source) {
       const packed = fs.statSync(source);
       const existing = fs.existsSync(target) ? fs.statSync(target) : null;
       if (!existing || existing.size !== packed.size) {
@@ -122,8 +137,8 @@ async function startServer() {
   const ytDlp = seedTool('yt-dlp');
   if (ytDlp) env.YTDLP_PATH = ytDlp;
 
-  const ffmpeg = path.join(vendorDir(), 'ffmpeg');
-  if (fs.existsSync(ffmpeg)) env.FFMPEG_PATH = ffmpeg;
+  const ffmpeg = findTool('ffmpeg');
+  if (ffmpeg) env.FFMPEG_PATH = ffmpeg;
 
   serverProcess = spawn(process.execPath, [entry], {
     env,

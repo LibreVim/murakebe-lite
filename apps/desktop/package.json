@@ -1,6 +1,7 @@
 {
-  "name": "@murakebe/desktop",
+  "name": "murakebe-desktop",
   "productName": "Murakebe",
+  "desktopName": "murakebe.desktop",
   "private": true,
   "version": "0.1.1",
   "description": "murakebe for the desktop",
@@ -15,8 +16,9 @@
     "runtime": "node scripts/build-runtime.mjs",
     "start": "electron .",
     "dist:linux": "pnpm tools && pnpm runtime && electron-builder --linux AppImage deb",
-    "dist:win": "pnpm runtime && electron-builder --win portable",
-    "dist": "pnpm tools && pnpm runtime && electron-builder"
+    "dist:win": "pnpm tools:win && pnpm runtime && electron-builder --win portable",
+    "dist": "pnpm tools && pnpm runtime && electron-builder",
+    "tools:win": "bash scripts/fetch-tools.sh --windows"
   },
   "devDependencies": {
     "electron": "^45.7.0",
@@ -40,10 +42,6 @@
       {
         "from": "runtime",
         "to": "runtime"
-      },
-      {
-        "from": "vendor",
-        "to": "vendor"
       }
     ],
     "linux": {
@@ -54,7 +52,18 @@
       "category": "AudioVideo",
       "icon": "buildResources/icon.png",
       "synopsis": "A quiet, local-first video search app",
-      "description": "Search, watch, leave. No feed, no recommendations, no comments, no autoplay."
+      "description": "Search, watch, leave. No feed, no recommendations, no comments, no autoplay.",
+      "syncDesktopName": true,
+      "extraResources": [
+        {
+          "from": "vendor/yt-dlp",
+          "to": "vendor/yt-dlp"
+        },
+        {
+          "from": "vendor/ffmpeg",
+          "to": "vendor/ffmpeg"
+        }
+      ]
     },
     "deb": {
       "depends": [
@@ -74,7 +83,13 @@
       "target": [
         "portable"
       ],
-      "icon": "buildResources/icon.png"
+      "icon": "buildResources/icon.png",
+      "extraResources": [
+        {
+          "from": "vendor/win32",
+          "to": "vendor/win32"
+        }
+      ]
     },
     "mac": {
       "target": [

@@ -15,14 +15,16 @@ yorum yok, otomatik oynatma yok.
 
 ## İndirme
 
-| Platform     | Dosya                                                                                                         | Notlar                                       |
-| ------------ | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| Android 8+   | [`murakebe.apk`](https://github.com/subhan-mammadli/murakebe/releases/latest/download/murakebe.apk)           | ~51 MB, arm64 ve x86_64, Play Store gerekmez |
-| Linux x86_64 | [`Murakebe.AppImage`](https://github.com/subhan-mammadli/murakebe/releases/latest/download/Murakebe.AppImage) | ~190 MB, tek dosya, kurulum yok              |
+| Platform       | Dosya                                                                                                         | Notlar                                       |
+| -------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Android 8+     | [`murakebe.apk`](https://github.com/subhan-mammadli/murakebe/releases/latest/download/murakebe.apk)           | ~51 MB, arm64 ve x86_64, Play Store gerekmez |
+| Linux x86_64   | [`Murakebe.AppImage`](https://github.com/subhan-mammadli/murakebe/releases/latest/download/Murakebe.AppImage) | ~189 MB, tek dosya, kurulum yok              |
+| Linux (Debian) | [`Murakebe.deb`](https://github.com/subhan-mammadli/murakebe/releases/latest/download/Murakebe.deb)           | ~160 MB, `/opt/Murakebe` altına kurulur      |
+| Windows x86_64 | [`Murakebe.exe`](https://github.com/subhan-mammadli/murakebe/releases/latest/download/Murakebe.exe)           | ~159 MB, taşınabilir, yönetici izni yok      |
 
-İki bağlantı da her zaman en son sürümü verir. AppImage `chmod +x` sonrası çalışır;
-içinde `yt-dlp` ve `ffmpeg` taşır, önce hiçbir şey kurmak gerekmez. Windows ve macOS
-sürümleri henüz yayımlanmadı; [apps/desktop](./apps/desktop) klasörüne bakın.
+Bağlantıların hepsi her zaman en son sürümü verir. AppImage `chmod +x` sonrası çalışır;
+içinde `yt-dlp` ve `ffmpeg` taşır, önce hiçbir şey kurmak gerekmez. Aynı araçlar Windows
+sürümünde de var. macOS henüz yayımlanmadı; [apps/desktop](./apps/desktop) klasörüne bakın.
 
 ## Ekran görüntüleri
 
@@ -127,8 +129,8 @@ dokunmadan eklenebilir.
 
 ## Gereksinimler
 
-Yalnızca kaynaktan derlemek için. Yayımlanan AppImage `yt-dlp` ve `ffmpeg` içerir; APK ise
-cihaz içi çıkarıcıyı ve FFmpeg kütüphanelerini taşır.
+Yalnızca kaynaktan derlemek için. Yayımlanan masaüstü sürümleri `yt-dlp` ve `ffmpeg`
+içerir; APK ise cihaz içi çıkarıcıyı ve FFmpeg kütüphanelerini taşır.
 
 - Node.js 22+
 - pnpm 12+
@@ -143,10 +145,12 @@ kabuğudur. Özel bir yerel döngü portunu dinler, `/api/health` yanıtını be
 tarayıcı sekmesi yerine gerçek bir pencerede gösterir. Pencere kapanınca sunucu da durur.
 
 ```sh
-pnpm --filter @murakebe/desktop tools     # yt-dlp ve ffmpeg'i vendor/ içine indirir
-pnpm --filter @murakebe/desktop runtime   # sunucuyu paketler, web derlemesini kopyalar
-pnpm --filter @murakebe/desktop start     # paketlemeden çalıştırır
-pnpm --filter @murakebe/desktop dist      # AppImage: apps/desktop/release/
+pnpm --filter murakebe-desktop tools     # Linux için yt-dlp ve ffmpeg'i vendor/ içine indirir
+pnpm --filter murakebe-desktop tools:win # Windows ikililerini vendor/win32/ içine indirir
+pnpm --filter murakebe-desktop runtime   # sunucuyu paketler, web derlemesini kopyalar
+pnpm --filter murakebe-desktop start     # paketlemeden çalıştırır
+pnpm --filter murakebe-desktop dist:linux # AppImage + .deb: apps/desktop/release/
+pnpm --filter murakebe-desktop dist:win   # taşınabilir .exe
 ```
 
 `yt-dlp` kendini güncellediği için paketteki kopya salt-okunur AppImage'den çalıştırılmaz;

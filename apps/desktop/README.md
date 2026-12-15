@@ -5,41 +5,43 @@ interface used by the web and Android builds. It runs the server on a private lo
 port, waits for `/api/health`, and shows the app in a real window. Closing the window stops
 the server; a second launch focuses the existing window instead of starting a new one.
 
-`yt-dlp` and `ffmpeg` are bundled, so the published AppImage needs nothing installed on the
-user's machine.
+`yt-dlp` and `ffmpeg` are bundled, so a published build needs nothing installed on the
+user's machine. Linux and Windows binaries are kept apart under `vendor/` and
+`vendor/win32/`.
 
 ## Run it from the repository
 
 ```sh
 pnpm install
 pnpm --filter @murakebe/web build          # the interface the shell will serve
-pnpm --filter @murakebe/desktop tools      # fetch yt-dlp and ffmpeg into vendor/
-pnpm --filter @murakebe/desktop runtime    # bundle the server, copy the web build
-pnpm --filter @murakebe/desktop start
+pnpm --filter murakebe-desktop tools      # fetch Linux yt-dlp and ffmpeg into vendor/
+pnpm --filter murakebe-desktop runtime    # bundle the server, copy the web build
+pnpm --filter murakebe-desktop start
 ```
 
 ## Build the single file
 
 ```sh
-pnpm --filter @murakebe/desktop dist:linux
+pnpm --filter murakebe-desktop dist:linux   # AppImage + .deb
+pnpm --filter murakebe-desktop dist:win     # portable .exe
 ```
 
-The result is `release/Murakebe-<version>-<arch>.AppImage`. One file, no installer, no
-extra libraries:
+The result is one file per platform:
 
 ```sh
 chmod +x Murakebe-0.1.1-x86_64.AppImage
 ./Murakebe-0.1.1-x86_64.AppImage
 ```
 
-`dist:linux` also asks electron-builder for a `.deb`. That target needs `fpm`, which in
-turn needs `libcrypt.so.1`; on distributions that do not ship it the AppImage still builds
-and the `.deb` step fails. Build only the AppImage with
-`pnpm --filter @murakebe/desktop exec electron-builder --linux AppImage`.
+`dist:linux` also asks electron-builder for a `.deb`, which needs `fpm` and `libcrypt.so.1`.
+On distributions that do not ship it, build only the AppImage with
+`pnpm --filter murakebe-desktop exec electron-builder --linux AppImage`.
 
-Windows (`portable`) and macOS (`dmg`) targets are configured but not published yet. The
-Windows build needs Wine on Linux, and the macOS build needs an Apple developer account to
-sign and notarize.
+`dist:win` needs the Windows tools (`pnpm --filter murakebe-desktop tools:win`) and, when
+building on Linux, Wine. The portable target needs no installer and no admin rights.
+
+Windows artifacts are not code-signed. macOS (`dmg`) is configured but not published: it
+needs an Apple developer account to sign and notarize.
 
 ## How it is put together
 
@@ -57,8 +59,10 @@ static files relative to itself:
 resources/
   runtime/apps/server/src/server.mjs   ← bundled server
   runtime/apps/web/dist/               ← interface
-  vendor/yt-dlp
+  vendor/yt-dlp                        ← Linux
   vendor/ffmpeg
+  vendor/win32/yt-dlp.exe              ← Windows
+  vendor/win32/ffmpeg.exe
 ```
 
 `yt-dlp` updates itself, so the copy inside the package (a read-only AppImage mount) is
