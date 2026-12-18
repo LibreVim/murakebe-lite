@@ -561,6 +561,11 @@ if (existsSync(webDist)) {
   });
 }
 
+// Warm the version cache while Fastify is still binding its socket so the
+// first health check from the desktop shell does not pay the full process
+// start cost.
+void getYtDlpVersion();
+
 try {
   await app.listen({ host: HOST, port: PORT });
   scheduleYtDlpUpdate({

@@ -418,19 +418,32 @@ async function resolveStreamUncached(id: string): Promise<ResolvedStream> {
   let audio: MediaTrack | null = null;
 
   if (videoFormats.length > 0 && audioFormat) {
-    for (const format of videoFormats) {
-      try {
-        video.push(await toMediaTrack(format, durationSeconds, 'video'));
-      } catch (error) {
-        console.warn('Skipping video rendition', format.format_id, error);
+    // Each track needs one small range request for its moov/sidx index. Run
+    // them together instead of serially; resolving five renditions one after
+    // another was the slow part of the first play.
+    const [videoResults, audioResult] = await Promise.all([
+      Promise.allSettled(
+        videoFormats.map((format) => toMediaTrack(format, durationSeconds, 'video')),
+      ),
+      toMediaTrack(audioFormat, durationSeconds, 'audio').catch((error: unknown) => {
+        console.warn('Skipping audio rendition', audioFormat.format_id, error);
+        return null;
+      }),
+    ]);
+
+    for (let index = 0; index < videoResults.length; index += 1) {
+      const result = videoResults[index];
+      if (result?.status === 'fulfilled') {
+        video.push(result.value);
+      } else {
+        console.warn(
+          'Skipping video rendition',
+          videoFormats[index]?.format_id,
+          result?.reason,
+        );
       }
     }
-
-    try {
-      audio = await toMediaTrack(audioFormat, durationSeconds, 'audio');
-    } catch (error) {
-      console.warn('Skipping audio rendition', audioFormat.format_id, error);
-    }
+    audio = audioResult;
 
     if (video.length === 0 || !audio) {
       video = [];
@@ -854,11 +867,40 @@ export async function proxyMedia(
   };
 }
 
-export async function getYtDlpVersion(): Promise<string | null> {
-  try {
-    const { stdout } = await execFileAsync(YTDLP, ['--version'], { timeout: 10_000 });
-    return stdout.trim() || null;
-  } catch {
-    return null;
+/**
+ * `/api/health` is polled while the desktop shell boots, and `/api/tools`
+ * asks again. Spawning `yt-dlp --version` takes about a second on this class
+ * of machine, so cache the answer and share one in-flight lookup. A failed
+ * lookup is retried sooner because the binary may simply not be installed yet.
+ */
+const VERSION_TTL_MS = 5 * 60 * 1000;
+const VERSION_MISS_TTL_MS = 15 * 1000;
+let ytDlpVersionCache: { value: string | null; expiresAt: number } | null = null;
+let ytDlpVersionPending: Promise<string | null> | null = null;
+
+export function invalidateYtDlpVersion(): void {
+  ytDlpVersionCache = null;
+}
+
+export async function getYtDlpVersion(force = false): Promise<string | null> {
+  if (!force && ytDlpVersionCache && ytDlpVersionCache.expiresAt > Date.now()) {
+    return ytDlpVersionCache.value;
   }
+  if (!force && ytDlpVersionPending) return ytDlpVersionPending;
+
+  const lookup = execFileAsync(YTDLP, ['--version'], { timeout: 10_000 })
+    .then(({ stdout }) => stdout.trim() || null)
+    .catch(() => null)
+    .then((value) => {
+      if (ytDlpVersionPending === lookup) ytDlpVersionPending = null;
+      ytDlpVersionCache = {
+        value,
+        expiresAt: Date.now() + (value ? VERSION_TTL_MS : VERSION_MISS_TTL_MS),
+      };
+      return value;
+    });
+
+  if (force) return lookup;
+  ytDlpVersionPending = lookup;
+  return lookup;
 }

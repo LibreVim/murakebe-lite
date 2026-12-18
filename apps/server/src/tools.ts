@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
 import { hasFfmpeg } from './download.js';
-import { getYtDlpVersion } from './stream.js';
+import { getYtDlpVersion, invalidateYtDlpVersion } from './stream.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -34,7 +34,7 @@ export async function getToolStatus(): Promise<ToolStatus> {
  * a refusal is reported as a message, not as a failed request.
  */
 export async function updateYtDlp(): Promise<UpdateResult> {
-  const before = await getYtDlpVersion();
+  const before = await getYtDlpVersion(true);
 
   let message = '';
   try {
@@ -54,7 +54,8 @@ export async function updateYtDlp(): Promise<UpdateResult> {
     message = parts.join('\n').trim();
   }
 
-  const after = await getYtDlpVersion();
+  invalidateYtDlpVersion();
+  const after = await getYtDlpVersion(true);
   return {
     before,
     after,
