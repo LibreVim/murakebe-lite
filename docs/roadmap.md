@@ -53,8 +53,9 @@ LibVLCSharp playback. Run under Wine with .NET 4.8.
 ## 5. Lite — product (then packaging, test, release)
 - Embed player, minimal controls, download with progress + folder choice,
   TR/EN, compact 1024×600 layout, error states (age/region/members-only).
-- `MurakebeLite-<version>-win32.zip` / `-win64.zip`, portable, no admin.
-  No .NET 4.8 → clear instructions page. `SHA256SUMS.txt` updated.
+- `MurakebeLite-win32.zip` / `MurakebeLite-win64.zip`, portable, no admin.
+  No .NET 4.8 → clear instructions page. Permanent names (no version in
+  them) + `SHA256SUMS.txt`.
 - Acceptance: idle ≤ 200 MB, search ≤ 5 s, 360p first frame ≤ 10 s on a
   2 GB / 2-core-limited run; package ≤ 30 MB (32-bit).
 - Release as `lite-v0.1.0` **beta**; `docs/lite.html` with the

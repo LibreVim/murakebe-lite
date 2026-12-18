@@ -1,0 +1,24 @@
+Murakebe Lite bundles third-party components.
+=============================================
+
+LibVLC 3.0.24 (libvlc.dll, libvlccore.dll, plugins\, lua\)
+  VideoLAN, https://www.videolan.org/
+  Licensed under the GNU Lesser General Public License 2.1 or later, with
+  parts under the GNU General Public License 2.0 or later.
+  Source: https://code.videolan.org/videolan/vlc
+  The DLLs and plugins live in the libvlc\win-x64 (or win-x86) folder and can
+  be replaced with a compatible LibVLC 3.x build without rebuilding the app.
+
+LibVLCSharp 3.10.2 and LibVLCSharp.WinForms 3.10.2
+  VideoLAN, https://code.videolan.org/videolan/LibVLCSharp
+  LGPL-2.1 or later.
+
+YoutubeExplode 6.6.4
+  https://github.com/Tyrrrz/YoutubeExplode
+  MIT.
+
+.NET Framework 4.8 support assemblies
+  Microsoft, MIT (System.* packages) and the .NET Framework reference
+  assemblies, https://github.com/microsoft/referencesource
+
+Murakebe Lite itself is GPL-3.0; see LICENSE in the repository.

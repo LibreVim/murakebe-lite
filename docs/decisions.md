@@ -40,3 +40,16 @@
 - Session memory lives in the repo (`AGENTS.md`, `docs/handoff.md`,
   `docs/roadmap.md`, `docs/decisions.md`), not in a chat session.
   One task per session; update the handoff before ending.
+- Lite playback/stream decision: resolve through the VisionOS InnerTube
+  client (authoritative adaptive URLs) and query the Android client
+  (v20.10.38) in parallel only to obtain a muxed itag 18 MP4. Download is
+  offered only when a single-file muxed stream exists (`ResolvedVideo.CanDownload`);
+  adaptive-only videos show a localized "cannot be saved as one file" note.
+  No ffmpeg/DASH muxing inside Lite.
+- Lite player chrome: one round YouTube-style play/pause toggle; no separate
+  stop or pause button. Watch view shows the video thumbnail behind a dark
+  scrim while loading; search results use 160×90 thumbnails.
+- Main-app performance: stream rendition headers are read in parallel,
+  `getYtDlpVersion` is cached with TTL + coalescing and warmed at boot, and
+  non-home web routes are lazy-loaded so the player bundle stays out of the
+  startup path.

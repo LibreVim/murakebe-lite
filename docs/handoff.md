@@ -18,14 +18,42 @@
   InnerTube fails. `yt-dlp -U` updates already run independently of releases
   (`/api/tools/ytdlp/update`, daily auto-update), so that optional part needed
   no new code.
+- Unreleased working tree (root version still 0.1.2 — bump when releasing):
+  - Main app speed pass: stream renditions read their headers in parallel
+    (`apps/server/src/stream.ts`), `getYtDlpVersion` cached 5 min / coalesced
+    / warmed at boot (`stream.ts`, `index.ts`, `tools.ts`), non-home web
+    routes lazy-loaded (`apps/web/src/App.tsx`). `pnpm typecheck` clean,
+    `bash scripts/smoke.sh` green (search 11.7 KB results).
+  - Murakebe Lite 0.1.0 beta (`apps/lite`, net48 WinForms, LibVLCSharp):
+    search (YoutubeExplode), resolve (VisionOS InnerTube for adaptive +
+    Android client in parallel for muxed itag 18), playback (direct muxed or
+    `:input-slave=` adaptive), download only when a muxed stream exists
+    (progress/cancel/folder, localized "cannot be saved as one file" note),
+    history/settings, EN/TR, `--selftest`.
+  - Lite UI: watch poster thumbnail behind a scrim while loading; one round
+    YouTube-style play/pause toggle (Stop and the separate pause button are
+    gone; time label moved after it); brand wordmark `AutoSize` with LITE
+    placed after it (no clipping); search results show 160×90 thumbnails
+    with dark scrollbars where the OS supports them; columns fill the header
+    exactly (no white strip / "Durati…" clipping).
+  - Verified x64: `--selftest` OK (search 3.1 s, resolve 1.8 s muxed MP4,
+    playback OK, download 11,829,048 bytes); UI via screenshots: search
+    thumbnails, poster, pause/resume via the round toggle, brand, history.
+    x86 builds 0 warn/0 err; its selftest hit the bot gate (see Blockers).
+  - `scripts/lite-package.ps1` rebuilt `dist/lite/MurakebeLite-win64.zip`
+    (50 MB), `MurakebeLite-win32.zip` (48.8 MB), `SHA256SUMS.txt`.
+    Telemetry `PLATFORMS` includes `windows-lite`.
 - v0.1.2 checks: `pnpm typecheck`, `bash scripts/smoke.sh`, AppImage boot
   (`/api/health`, `/`, hashed asset, `/api/search` all 200), packaged
   `server.mjs` health = 0.1.2, APK signature + `aapt` badging, deb metadata.
   The Windows exe was built but not runtime-tested (same Wine limit as below).
 
 ## Next single task
-1. **Keyword filter** (roadmap #2) in the main app.
-2. Then **Lite spike** (roadmap #4), in `apps/lite`.
+1. **Keyword filter** (roadmap #2) in the main app — spec in `docs/roadmap.md`,
+   server + Android parity; then #3 for Lite.
+2. Lite release (`lite-v0.1.0` beta) once a Win7/8 check or an explicit
+   "beta, untested on 7/8" README note is decided; release notes must carry
+   the download rule (muxed MP4 only) and the untested-Win7/8 caveat.
 
 ## Blockers / known limits
 - Fallback search (`yt-dlp ytsearch`) returns one page only, without publish
@@ -37,15 +65,25 @@
   rejects Wine). Real Windows is expected to work; Wine check = server up,
   UI loads, telemetry ping lands as windows.
 - No legal Win7/Vista test machine here. Lite v0.1.0 ships as **beta**.
+- YouTube bot-gates this IP after heavy testing ("Sign in to confirm you're
+  not a bot"): x86 `--selftest` and one x64 run failed on 2026-12-18 after an
+  earlier x64 run passed. Transient; retry later before calling a regression.
+- Lite packages are ~50 MB (win64) / ~48.8 MB (win32) zipped, above the
+  30 MB roadmap target — almost all of it LibVLC + plugins.
 - Cloudflare token seen in chat logs — rotation recommended (valid to 2027-03-14).
 
 ## Decided (do not re-litigate)
 - Name **Murakebe**, package `io.github.subhanmammadli.murakebe`.
   EN slogan "Between looking and seeing." / TR "Bakmak ile görmek arasında."
-- Lite = C# / .NET Framework 4.8 WinForms + YoutubeExplode + LibVLCSharp,
-  itag 18 (360p combined MP4) first, download as first-class.
+- Lite = C# / .NET Framework 4.8 WinForms + YoutubeExplode + LibVLCSharp.
+  Playback: VisionOS InnerTube adaptive URLs (authoritative), with the
+  Android client queried in parallel only for muxed itag 18 (360p MP4) so
+  download stays first-class; download is offered only when a muxed stream
+  exists (no ffmpeg in Lite). No separate Stop button: one round play/pause
+  toggle.
   Base: Win7 SP1 32/64-bit, 8.1, 10, 11. XP out of scope, Vista experimental.
-  Separate release, e.g. `lite-v0.1.0`, `MurakebeLite-…-win32.zip` / `-win64.zip`.
+  Separate release, e.g. `lite-v0.1.0`, `MurakebeLite-win64.zip` /
+  `MurakebeLite-win32.zip` (permanent names) + `SHA256SUMS.txt`.
   Do not touch the main app for Lite. See `docs/decisions.md`.
 - Keyword filter: one embedded protected list, everything else free text.
   Protected terms cannot be blocked; no built-in terrorism list, no

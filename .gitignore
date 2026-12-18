@@ -17,5 +17,7 @@ apps/android/android/local.properties
 apps/android/android/app/src/main/assets/public
 apps/android/android/app/src/main/assets/capacitor.config.json
 apps/android/android/app/src/main/assets/capacitor.plugins.json
+apps/lite/bin
+apps/lite/obj
 .kotlin
 *.local

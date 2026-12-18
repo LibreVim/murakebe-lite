@@ -15,7 +15,7 @@
 
 const RETENTION_DAYS = 90;
 const MAX_BODY_BYTES = 512;
-const PLATFORMS = new Set(['android', 'linux', 'windows', 'macos', 'ios', 'web']);
+const PLATFORMS = new Set(['android', 'linux', 'windows', 'windows-lite', 'macos', 'ios', 'web']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SEMVER = /^\d{1,3}\.\d{1,3}\.\d{1,3}(?:[-+][0-9a-z.-]{1,20})?$/i;
 const LOCALE = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})?$/i;
