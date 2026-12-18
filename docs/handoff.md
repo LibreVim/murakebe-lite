@@ -43,6 +43,12 @@
   - `scripts/lite-package.ps1` rebuilt `dist/lite/MurakebeLite-win64.zip`
     (50 MB), `MurakebeLite-win32.zip` (48.8 MB), `SHA256SUMS.txt`.
     Telemetry `PLATFORMS` includes `windows-lite`.
+  - Fork `LibreVim/murakebe-lite` (local remote `fork`) has the two commits
+    plus README download table and `apps/lite/README.md`. Release
+    `lite-v0.1.0` (not pre-release) carries the three assets, digests match
+    `dist/lite`, and all `releases/latest/download/...` links return 200.
+    Fork main is 6 commits behind upstream v0.1.3 (keyword filter): merge,
+    do not rewrite, when syncing.
 - v0.1.2 checks: `pnpm typecheck`, `bash scripts/smoke.sh`, AppImage boot
   (`/api/health`, `/`, hashed asset, `/api/search` all 200), packaged
   `server.mjs` health = 0.1.2, APK signature + `aapt` badging, deb metadata.
