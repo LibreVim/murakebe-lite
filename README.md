@@ -21,11 +21,17 @@ no comments, no autoplay.
 | Linux x86_64   | [`Murakebe.AppImage`](https://github.com/subhan-mammadli/murakebe/releases/latest/download/Murakebe.AppImage) | ~189 MB, one file, no installation             |
 | Linux (Debian) | [`Murakebe.deb`](https://github.com/subhan-mammadli/murakebe/releases/latest/download/Murakebe.deb)           | ~160 MB, installs to `/opt/Murakebe`           |
 | Windows x86_64 | [`Murakebe.exe`](https://github.com/subhan-mammadli/murakebe/releases/latest/download/Murakebe.exe)           | ~159 MB, portable, no admin rights             |
+| Windows 7 SP1–11 | [`MurakebeLite-win64.zip`](https://github.com/LibreVim/murakebe-lite/releases/latest/download/MurakebeLite-win64.zip) · [32-bit](https://github.com/LibreVim/murakebe-lite/releases/latest/download/MurakebeLite-win32.zip) | Lite beta, ~50 / 49 MB, needs .NET Framework 4.8 |
 
 All links always point at the newest release. The AppImage is executable after
 `chmod +x`; it carries `yt-dlp` and `ffmpeg` inside, so nothing has to be installed first.
 The same tools are bundled for Windows. macOS is not published yet; see
 [apps/desktop](./apps/desktop).
+
+**Windows 7 / 8.1:** Electron 45 and the bundled tools need Windows 10+, so the main
+app does not run there. [Murakebe Lite](./apps/lite/README.md) is the small C#/WinForms
+client for those systems: search, clean playback, single-file MP4 download when YouTube
+offers one, EN/TR. It is beta and the Windows 7/8 runtime is untested by the maintainer.
 
 ## Screenshots
 

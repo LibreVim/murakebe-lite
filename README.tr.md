@@ -21,10 +21,16 @@ yorum yok, otomatik oynatma yok.
 | Linux x86_64   | [`Murakebe.AppImage`](https://github.com/subhan-mammadli/murakebe/releases/latest/download/Murakebe.AppImage) | ~189 MB, tek dosya, kurulum yok              |
 | Linux (Debian) | [`Murakebe.deb`](https://github.com/subhan-mammadli/murakebe/releases/latest/download/Murakebe.deb)           | ~160 MB, `/opt/Murakebe` altına kurulur      |
 | Windows x86_64 | [`Murakebe.exe`](https://github.com/subhan-mammadli/murakebe/releases/latest/download/Murakebe.exe)           | ~159 MB, taşınabilir, yönetici izni yok      |
+| Windows 7 SP1–11 | [`MurakebeLite-win64.zip`](https://github.com/LibreVim/murakebe-lite/releases/latest/download/MurakebeLite-win64.zip) · [32-bit](https://github.com/LibreVim/murakebe-lite/releases/latest/download/MurakebeLite-win32.zip) | Lite beta, ~50 / 49 MB, .NET Framework 4.8 gerekir |
 
 Bağlantıların hepsi her zaman en son sürümü verir. AppImage `chmod +x` sonrası çalışır;
 içinde `yt-dlp` ve `ffmpeg` taşır, önce hiçbir şey kurmak gerekmez. Aynı araçlar Windows
 sürümünde de var. macOS henüz yayımlanmadı; [apps/desktop](./apps/desktop) klasörüne bakın.
+
+**Windows 7 / 8.1:** Electron 45 ve paketlenen araçlar Windows 10+ ister; ana uygulama
+orada çalışmaz. [Murakebe Lite](./apps/lite/README.md) o sistemler için küçük C#/WinForms
+istemcisidir: arama, reklamsız oynatma, YouTube tek dosya MP4 sunduğunda indirme, TR/EN.
+Beta'dır ve Windows 7/8 çalışma zamanı geliştirici tarafından test edilmemiştir.
 
 ## Ekran görüntüleri
 
